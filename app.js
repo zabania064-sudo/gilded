@@ -401,7 +401,15 @@
     }
     function goToRing(i) {
       const n = ringCards.length;
-      if (!n || ringTweening) return;
+      if (!n) return;
+      if (ringTweening) {
+        // A tap during a tween must never be dropped (felt "broken" on
+        // Android): settle the in-flight animation instantly, then navigate.
+        cancelAnimationFrame(ringAnim);
+        ringTweening = false;
+        ringStack.classList.remove('no-trans');
+        commitIndex(Math.round(ringOffset));
+      }
       const next = (((i % n) + n) % n);
       if (next === ringIndex && ringOffset === 0) return;
       let delta = next - ringIndex;               // shortest path around the ring

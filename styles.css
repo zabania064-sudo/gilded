@@ -519,9 +519,12 @@ section { scroll-margin-top: 80px; }
 
 
 /* ---- ring chrome: arrows, counter, dots ---- */
-.ring-chrome { display: flex; align-items: center; justify-content: center; gap: 18px; margin-top: 4px; flex-wrap: wrap; }
+.ring-chrome { display: flex; align-items: center; justify-content: center; gap: 18px; margin-top: 4px; flex-wrap: wrap; position: relative; z-index: 10; }
+/* z-index keeps arrows/dots/counter above any 3D card corners that visually
+   overflow the stage on small screens, so taps always land on the chrome. */
 .ring-arrow {
   width: 60px; height: 60px; border-radius: 50%; flex: 0 0 auto;
+  touch-action: manipulation;
   background: rgba(255, 255, 255, 0.95); border: 1px solid rgba(201, 150, 46, 0.5); color: var(--gold-deep);
   display: flex; align-items: center; justify-content: center; cursor: pointer;
   box-shadow: 0 10px 26px rgba(90, 64, 20, 0.18);
@@ -797,6 +800,9 @@ section { scroll-margin-top: 80px; }
   .ring-stack { padding: 26px 8px 40px; }
   .ring-arrow { width: 56px; height: 56px; }
   .ring-chrome { gap: 12px; }
+  /* two clean rows on phones: arrows + counter, then dots — never an
+     awkward mid-row wrap that looks broken */
+  .ring-dots { order: 3; flex-basis: 100%; }
   .feat-grid { grid-template-columns: 1fr; max-width: 480px; margin: 0 auto; }
   .countdown div { min-width: 0; flex: 1; }
   .spot-bid-val { font-size: 2.6rem; }
