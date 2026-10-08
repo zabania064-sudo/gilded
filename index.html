@@ -1,0 +1,375 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="description" content="GILDED — Fine Art Auctions. Bid on exceptional paintings from emerging and established artists. Elegant, curated, transparent.">
+  <title>GILDED — Fine Art Auctions</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,500;0,600;0,700;1,400;1,500&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="styles.min.css">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%230F0D0B'/%3E%3Ctext x='16' y='23' font-family='Georgia,serif' font-size='20' fill='%23C8A25E' text-anchor='middle'%3EG%3C/text%3E%3C/svg%3E">
+</head>
+<body>
+  <a class="skip-link" href="#auctions">Skip to live auctions</a>
+
+  <!-- ============ NAV ============ -->
+  <header class="nav" id="siteNav">
+    <div class="nav-inner">
+      <a href="#top" class="wordmark" aria-label="Gilded home">
+        <span class="wordmark-g">G</span>ILDED
+      </a>
+      <nav class="nav-links" aria-label="Primary">
+        <a href="#auctions">Auctions</a>
+        <a href="#how">How it works</a>
+        <a href="#about">About</a>
+      </nav>
+      <div class="nav-actions">
+        <button class="btn btn-ghost" id="signInBtn" type="button">Sign in</button>
+        <a href="#auctions" class="btn btn-gold">Browse live auctions</a>
+      </div>
+      <button class="nav-toggle" id="navToggle" type="button" aria-label="Open menu" aria-expanded="false">
+        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
+      </button>
+    </div>
+    <div class="nav-mobile" id="navMobile" hidden>
+      <a href="#auctions">Auctions</a>
+      <a href="#how">How it works</a>
+      <a href="#about">About</a>
+      <button class="btn btn-ghost" id="signInBtnMobile" type="button">Sign in</button>
+    </div>
+  </header>
+
+  <main id="top">
+    <!-- ============ HERO ============ -->
+    <section class="hero" aria-labelledby="heroTitle">
+      <canvas id="dust" aria-hidden="true"></canvas>
+      <div class="hero-inner">
+        <div class="hero-copy">
+          <p class="eyebrow">The Autumn Evening Sale · Live now</p>
+          <h1 id="heroTitle">Own a piece of<br><em>eternity.</em></h1>
+          <p class="hero-sub">Exceptional paintings, curated by experts, auctioned transparently. Tonight's centerpiece awaits its next custodian.</p>
+          <div class="hero-ctas">
+            <a href="#auctions" class="btn btn-gold btn-lg">Browse live auctions</a>
+          </div>
+          <dl class="hero-stats">
+            <div><dt>Live lots</dt><dd>6</dd></div>
+            <div><dt>Bids tonight</dt><dd id="heroBidCount">148</dd></div>
+            <div><dt>Top bid</dt><dd>$15,200</dd></div>
+          </dl>
+        </div>
+        <figure class="hero-art">
+          <div class="frame">
+            <img src="assets/paintings/portrait.jpg" alt="Gilded Reverie — oil portrait of a woman in a champagne-gold shawl against deep shadow" width="800" height="1000" fetchpriority="high">
+          </div>
+          <figcaption>
+            <span class="lot-tag">Lot 1 · Star lot</span>
+            <strong>Gilded Reverie</strong> — Elena Vasquez
+          </figcaption>
+        </figure>
+      </div>
+      <a href="#auctions" class="scroll-hint" aria-label="Scroll to live auctions">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M12 4v16m0 0l-6-6m6 6l6-6"/></svg>
+      </a>
+    </section>
+
+    <!-- ============ TICKER ============ -->
+    <div class="ticker" aria-label="Recent auction activity">
+      <div class="ticker-track" id="tickerTrack">
+        <span><i class="dot" aria-hidden="true"></i>Lot 3 — new bid $15,200</span>
+        <span><i class="dot" aria-hidden="true"></i>Lot 1 — 23 collectors watching</span>
+        <span><i class="dot" aria-hidden="true"></i>Lot 5 — new bid $9,300</span>
+        <span><i class="dot" aria-hidden="true"></i>Autumn Evening Sale closes tonight</span>
+        <span><i class="dot" aria-hidden="true"></i>Lot 2 — new bid $8,900</span>
+        <span><i class="dot" aria-hidden="true"></i>Complimentary art advisory on every lot</span>
+      </div>
+    </div>
+
+    <!-- ============ LIVE AUCTIONS ============ -->
+    <section class="lots" id="auctions" aria-labelledby="lotsTitle">
+      <div class="section-head">
+        <p class="eyebrow">The catalogue</p>
+        <h2 id="lotsTitle">Live <em>auctions</em></h2>
+        <p class="section-sub">Six exceptional works. Every bid is binding, every provenance verified.</p>
+      </div>
+      <div class="chips" role="group" aria-label="Filter lots by category">
+        <button class="chip is-active" type="button" data-filter="all">All</button>
+        <button class="chip" type="button" data-filter="portraiture">Portraiture</button>
+        <button class="chip" type="button" data-filter="landscape">Landscape</button>
+        <button class="chip" type="button" data-filter="abstract">Abstract</button>
+        <button class="chip" type="button" data-filter="still-life">Still life</button>
+        <button class="chip" type="button" data-filter="seascape">Seascape</button>
+        <button class="chip" type="button" data-filter="botanical">Botanical</button>
+      </div>
+      <div class="grid" id="lotGrid">
+
+        <article class="lot" data-category="portraiture" data-lot="1" data-bid="12400" data-increment="500">
+          <div class="lot-media">
+            <img src="assets/paintings/portrait.jpg" alt="Gilded Reverie — oil portrait in chiaroscuro" width="600" height="750" loading="lazy">
+            <span class="badge">Star lot</span>
+            <button class="heart" type="button" aria-pressed="false" aria-label="Add Gilded Reverie to watchlist">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M12 20.5C7 16.5 3 13.3 3 9.3 3 6.4 5.2 4.5 7.7 4.5c1.7 0 3.3.9 4.3 2.4 1-1.5 2.6-2.4 4.3-2.4 2.5 0 4.7 1.9 4.7 4.8 0 4-4 7.2-9 11.2z"/></svg>
+            </button>
+          </div>
+          <div class="lot-body">
+            <p class="lot-no">Lot 1 · Portraiture</p>
+            <h3>Gilded Reverie</h3>
+            <p class="artist">Elena Vasquez, oil on canvas</p>
+            <div class="lot-meta">
+              <div><span class="meta-label">Current bid</span><strong class="bid-val">$12,400</strong></div>
+              <div><span class="meta-label">Closes in</span><strong class="time-val" data-duration-min="134">—</strong></div>
+            </div>
+            <button class="btn btn-gold btn-block place-bid" type="button">Place bid</button>
+          </div>
+        </article>
+
+        <article class="lot" data-category="landscape" data-lot="2" data-bid="8900" data-increment="400">
+          <div class="lot-media">
+            <img src="assets/paintings/landscape.jpg" alt="Emerald Dawn — misty green valley at sunrise" width="600" height="750" loading="lazy">
+            <button class="heart" type="button" aria-pressed="false" aria-label="Add Emerald Dawn to watchlist">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M12 20.5C7 16.5 3 13.3 3 9.3 3 6.4 5.2 4.5 7.7 4.5c1.7 0 3.3.9 4.3 2.4 1-1.5 2.6-2.4 4.3-2.4 2.5 0 4.7 1.9 4.7 4.8 0 4-4 7.2-9 11.2z"/></svg>
+            </button>
+          </div>
+          <div class="lot-body">
+            <p class="lot-no">Lot 2 · Landscape</p>
+            <h3>Emerald Dawn</h3>
+            <p class="artist">Marcus Chen, oil on linen</p>
+            <div class="lot-meta">
+              <div><span class="meta-label">Current bid</span><strong class="bid-val">$8,900</strong></div>
+              <div><span class="meta-label">Closes in</span><strong class="time-val" data-duration-min="98">—</strong></div>
+            </div>
+            <button class="btn btn-gold btn-block place-bid" type="button">Place bid</button>
+          </div>
+        </article>
+
+        <article class="lot" data-category="abstract" data-lot="3" data-bid="15200" data-increment="750">
+          <div class="lot-media">
+            <img src="assets/paintings/abstract.jpg" alt="Auric Tides — abstract gold and emerald strokes on black" width="600" height="750" loading="lazy">
+            <span class="badge badge-hot">Closing soon</span>
+            <button class="heart" type="button" aria-pressed="false" aria-label="Add Auric Tides to watchlist">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M12 20.5C7 16.5 3 13.3 3 9.3 3 6.4 5.2 4.5 7.7 4.5c1.7 0 3.3.9 4.3 2.4 1-1.5 2.6-2.4 4.3-2.4 2.5 0 4.7 1.9 4.7 4.8 0 4-4 7.2-9 11.2z"/></svg>
+            </button>
+          </div>
+          <div class="lot-body">
+            <p class="lot-no">Lot 3 · Abstract</p>
+            <h3>Auric Tides</h3>
+            <p class="artist">Yuki Tanaka, mixed media</p>
+            <div class="lot-meta">
+              <div><span class="meta-label">Current bid</span><strong class="bid-val">$15,200</strong></div>
+              <div><span class="meta-label">Closes in</span><strong class="time-val" data-duration-min="41">—</strong></div>
+            </div>
+            <button class="btn btn-gold btn-block place-bid" type="button">Place bid</button>
+          </div>
+        </article>
+
+        <article class="lot" data-category="still-life" data-lot="4" data-bid="6750" data-increment="300">
+          <div class="lot-media">
+            <img src="assets/paintings/stilllife.jpg" alt="Harvest of Shadows — still life with peonies and figs" width="600" height="750" loading="lazy">
+            <button class="heart" type="button" aria-pressed="false" aria-label="Add Harvest of Shadows to watchlist">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M12 20.5C7 16.5 3 13.3 3 9.3 3 6.4 5.2 4.5 7.7 4.5c1.7 0 3.3.9 4.3 2.4 1-1.5 2.6-2.4 4.3-2.4 2.5 0 4.7 1.9 4.7 4.8 0 4-4 7.2-9 11.2z"/></svg>
+            </button>
+          </div>
+          <div class="lot-body">
+            <p class="lot-no">Lot 4 · Still life</p>
+            <h3>Harvest of Shadows</h3>
+            <p class="artist">Isabelle Moreau, oil on panel</p>
+            <div class="lot-meta">
+              <div><span class="meta-label">Current bid</span><strong class="bid-val">$6,750</strong></div>
+              <div><span class="meta-label">Closes in</span><strong class="time-val" data-duration-min="187">—</strong></div>
+            </div>
+            <button class="btn btn-gold btn-block place-bid" type="button">Place bid</button>
+          </div>
+        </article>
+
+        <article class="lot" data-category="seascape" data-lot="5" data-bid="9300" data-increment="400">
+          <div class="lot-media">
+            <img src="assets/paintings/seascape.jpg" alt="Moonlit Crossing — moonlit sea at night" width="600" height="750" loading="lazy">
+            <button class="heart" type="button" aria-pressed="false" aria-label="Add Moonlit Crossing to watchlist">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M12 20.5C7 16.5 3 13.3 3 9.3 3 6.4 5.2 4.5 7.7 4.5c1.7 0 3.3.9 4.3 2.4 1-1.5 2.6-2.4 4.3-2.4 2.5 0 4.7 1.9 4.7 4.8 0 4-4 7.2-9 11.2z"/></svg>
+            </button>
+          </div>
+          <div class="lot-body">
+            <p class="lot-no">Lot 5 · Seascape</p>
+            <h3>Moonlit Crossing</h3>
+            <p class="artist">James Okafor, oil on canvas</p>
+            <div class="lot-meta">
+              <div><span class="meta-label">Current bid</span><strong class="bid-val">$9,300</strong></div>
+              <div><span class="meta-label">Closes in</span><strong class="time-val" data-duration-min="222">—</strong></div>
+            </div>
+            <button class="btn btn-gold btn-block place-bid" type="button">Place bid</button>
+          </div>
+        </article>
+
+        <article class="lot" data-category="botanical" data-lot="6" data-bid="5400" data-increment="250">
+          <div class="lot-media">
+            <img src="assets/paintings/botanical.jpg" alt="Nocturne in Bloom — dark botanical study" width="600" height="750" loading="lazy">
+            <button class="heart" type="button" aria-pressed="false" aria-label="Add Nocturne in Bloom to watchlist">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M12 20.5C7 16.5 3 13.3 3 9.3 3 6.4 5.2 4.5 7.7 4.5c1.7 0 3.3.9 4.3 2.4 1-1.5 2.6-2.4 4.3-2.4 2.5 0 4.7 1.9 4.7 4.8 0 4-4 7.2-9 11.2z"/></svg>
+            </button>
+          </div>
+          <div class="lot-body">
+            <p class="lot-no">Lot 6 · Botanical</p>
+            <h3>Nocturne in Bloom</h3>
+            <p class="artist">Sofia Lindqvist, watercolor &amp; ink</p>
+            <div class="lot-meta">
+              <div><span class="meta-label">Current bid</span><strong class="bid-val">$5,400</strong></div>
+              <div><span class="meta-label">Closes in</span><strong class="time-val" data-duration-min="305">—</strong></div>
+            </div>
+            <button class="btn btn-gold btn-block place-bid" type="button">Place bid</button>
+          </div>
+        </article>
+
+      </div>
+      <p class="grid-empty" id="gridEmpty" hidden>No lots in this category yet — try another.</p>
+    </section>
+
+    <!-- ============ FEATURED SPOTLIGHT ============ -->
+    <section class="spotlight" aria-labelledby="spotTitle">
+      <div class="spotlight-inner">
+        <div class="spot-art">
+          <div class="frame frame-lg">
+            <img src="assets/paintings/portrait.jpg" alt="Gilded Reverie — featured star lot, oil portrait" width="800" height="1000" loading="lazy">
+          </div>
+        </div>
+        <div class="spot-info">
+          <p class="eyebrow">Star lot · Closing tonight</p>
+          <h2 id="spotTitle">Gilded <em>Reverie</em></h2>
+          <p class="artist">Elena Vasquez · Oil on canvas · 120 × 150 cm · Provenance verified</p>
+          <div class="countdown" role="timer" aria-label="Time remaining">
+            <div><strong id="cdH">02</strong><span>hrs</span></div>
+            <div><strong id="cdM">14</strong><span>min</span></div>
+            <div><strong id="cdS">00</strong><span>sec</span></div>
+          </div>
+          <div class="spot-bid">
+            <span class="meta-label">Current bid</span>
+            <strong class="spot-bid-val" id="spotBid">$12,400</strong>
+            <span class="meta-label" id="spotBids">18 bids placed</span>
+          </div>
+          <button class="btn btn-gold btn-lg" id="spotBidBtn" type="button">Place bid — $12,900</button>
+          <p class="fineprint">Bids are binding. Buyer's premium 12% applies.</p>
+          <h3 class="history-title">Bid history</h3>
+          <ul class="history" id="bidHistory" aria-live="polite">
+            <li><strong>$12,400</strong><span>Paddle 214</span><time>2 min ago</time></li>
+            <li><strong>$11,900</strong><span>Paddle 087</span><time>6 min ago</time></li>
+            <li><strong>$11,200</strong><span>Paddle 156</span><time>11 min ago</time></li>
+            <li><strong>$10,500</strong><span>Paddle 214</span><time>19 min ago</time></li>
+          </ul>
+        </div>
+      </div>
+    </section>
+
+    <!-- ============ HOW IT WORKS ============ -->
+    <section class="steps" id="how" aria-labelledby="howTitle">
+      <div class="section-head">
+        <p class="eyebrow">Simple by design</p>
+        <h2 id="howTitle">How it <em>works</em></h2>
+      </div>
+      <ol class="steps-grid">
+        <li>
+          <span class="step-no" aria-hidden="true">1</span>
+          <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 3.6-6.5 8-6.5s8 2.5 8 6.5"/></svg>
+          <h3>Register</h3>
+          <p>Create your free collector account in under two minutes. No card required to browse.</p>
+        </li>
+        <li>
+          <span class="step-no" aria-hidden="true">2</span>
+          <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M6 3h12l3 6-9 12L3 9l3-6z"/><path d="M3 9h18M12 3l-3 6 3 12 3-12-3-6"/></svg>
+          <h3>Bid</h3>
+          <p>Place bids live or set a maximum — we'll bid for you up to your limit, discreetly.</p>
+        </li>
+        <li>
+          <span class="step-no" aria-hidden="true">3</span>
+          <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M12 3l2.5 5.5L20 9.5l-4 4 1 6-5-3-5 3 1-6-4-4 5.5-1L12 3z"/></svg>
+          <h3>Own it</h3>
+          <p>Win the hammer and we handle insured delivery, anywhere in the world.</p>
+        </li>
+      </ol>
+    </section>
+
+    <!-- ============ ABOUT + PAST HIGHLIGHTS ============ -->
+    <section class="about" id="about" aria-labelledby="aboutTitle">
+      <div class="about-inner">
+        <div>
+          <p class="eyebrow">About Gilded</p>
+          <h2 id="aboutTitle">A quiet room for<br><em>loud</em> art.</h2>
+          <p>Founded by collectors, Gilded is a boutique auction house for paintings that deserve a slower look. Every lot is vetted by our specialists, every bid is binding, and every buyer receives full provenance documentation.</p>
+        </div>
+        <div class="sold">
+          <h3>Past highlights</h3>
+          <ul>
+            <li>
+              <div><strong>The Gold Hour</strong><span>Amara Diallo · 2024</span></div>
+              <em>$48,000</em>
+            </li>
+            <li>
+              <div><strong>Silent Verdant</strong><span>Theo Marchetti · 2024</span></div>
+              <em>$32,500</em>
+            </li>
+            <li>
+              <div><strong>Marble &amp; Ash</strong><span>Ruth Adeyemi · 2023</span></div>
+              <em>$27,800</em>
+            </li>
+          </ul>
+          <p class="fineprint">Hammer prices, buyer's premium excluded.</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- ============ FINAL CTA ============ -->
+    <section class="final-cta" aria-labelledby="ctaTitle">
+      <p class="eyebrow">The evening sale closes tonight</p>
+      <h2 id="ctaTitle">Your collection is<br><em>one bid away.</em></h2>
+      <a href="#auctions" class="btn btn-gold btn-lg">Browse live auctions</a>
+      <p class="fineprint">Free to register · No card required to browse</p>
+    </section>
+  </main>
+
+  <!-- ============ FOOTER ============ -->
+  <footer class="footer">
+    <div class="footer-inner">
+      <a href="#top" class="wordmark" aria-label="Back to top of Gilded">
+        <span class="wordmark-g">G</span>ILDED
+      </a>
+      <nav aria-label="Footer">
+        <a href="#auctions">Auctions</a>
+        <a href="#how">How it works</a>
+        <a href="#about">About</a>
+      </nav>
+      <p class="fineprint">© 2026 Gilded Fine Art Auctions · A design concept. Bidding is simulated.</p>
+    </div>
+  </footer>
+
+  <!-- ============ SIGN-IN MODAL ============ -->
+  <div class="modal-backdrop" id="modalBackdrop" hidden>
+    <div class="modal" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
+      <button class="modal-close" id="modalClose" type="button" aria-label="Close sign-in">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
+      </button>
+      <h2 id="modalTitle">Welcome <em>back</em></h2>
+      <p class="modal-sub">Sign in to bid, watch lots, and manage your collection.</p>
+      <form id="signInForm" novalidate>
+        <label>
+          <span>Email</span>
+          <input type="email" name="email" placeholder="you@example.com" required autocomplete="email">
+        </label>
+        <label>
+          <span>Password</span>
+          <input type="password" name="password" placeholder="••••••••" required autocomplete="current-password">
+        </label>
+        <button class="btn btn-gold btn-block" type="submit">Sign in</button>
+        <p class="demo-note" id="demoNote" hidden>This is a design concept — sign-in is disabled in this demo. But your taste is impeccable.</p>
+      </form>
+      <p class="fineprint">New to Gilded? <a href="#auctions" id="modalBrowse">Browse as a guest</a></p>
+    </div>
+  </div>
+
+  <!-- ============ TOAST + BACK TO TOP ============ -->
+  <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
+  <button class="to-top" id="toTop" type="button" aria-label="Back to top" hidden>
+    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M12 20V4m0 0l-6 6m6-6l6 6"/></svg>
+  </button>
+
+  <script src="app.min.js" defer></script>
+</body>
+</html>
