@@ -1,4 +1,4 @@
-/* ============ GILDED v2 — app.js ============ */
+/* ============ GILDED v3 — app.js ============ */
 (function () {
   'use strict';
 
@@ -48,128 +48,11 @@
   }
 
   /* ================================================================
-     LANDING — visible Three.js centerpiece: gilded frame + shards
+     LANDING — static elegant welcome (no 3D; background picture + CSS)
      ================================================================ */
   function initLanding() {
-    const canvas = $('#stage');
-    if (!canvas || !window.WebGLRenderingContext) return;
-
-    // Graceful static fallback: CSS gradient stays even if WebGL/three fails.
-    import('https://unpkg.com/three@0.160.0/build/three.module.js').then((THREE) => {
-      let renderer;
-      try {
-        renderer = new THREE.WebGLRenderer({ canvas: canvas, alpha: true, antialias: true });
-      } catch (e) { return; }
-      const scene = new THREE.Scene();
-      const camera = new THREE.PerspectiveCamera(50, 1, 0.1, 100);
-      camera.position.set(0, 0.8, 10);
-
-      // Lights: warm gallery key + cool teal rim for the mid-vibrant aura
-      scene.add(new THREE.AmbientLight(0x9a8a68, 0.7));
-      const key = new THREE.PointLight(0xd4a94e, 60, 40);
-      key.position.set(5, 5, 7);
-      scene.add(key);
-      const rim = new THREE.PointLight(0x2dd4bf, 22, 40);
-      rim.position.set(-7, -3, 4);
-      scene.add(rim);
-
-      const goldMat = new THREE.MeshStandardMaterial({ color: 0xd4a94e, metalness: 0.9, roughness: 0.32 });
-      const goldDark = new THREE.MeshStandardMaterial({ color: 0x8a6a2c, metalness: 0.85, roughness: 0.45 });
-
-      // --- Gilded picture frame group ---
-      const frameG = new THREE.Group();
-      const ART_W = 3.1, ART_H = 3.9, BAR = 0.22, DEPTH = 0.34;
-      function bar(w, h, x, y, mat) {
-        const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, DEPTH), mat || goldMat);
-        m.position.set(x, y, 0);
-        frameG.add(m);
-      }
-      bar(ART_W + BAR * 2, BAR, 0, ART_H / 2 + BAR / 2);
-      bar(ART_W + BAR * 2, BAR, 0, -ART_H / 2 - BAR / 2);
-      bar(BAR, ART_H + BAR * 2, -ART_W / 2 - BAR / 2, 0);
-      bar(BAR, ART_H + BAR * 2, ART_W / 2 + BAR / 2, 0);
-      // inner liner (darker gold)
-      bar(ART_W + 0.1, 0.06, 0, ART_H / 2 + 0.03, goldDark);
-      bar(ART_W + 0.1, 0.06, 0, -ART_H / 2 - 0.03, goldDark);
-      bar(0.06, ART_H + 0.1, -ART_W / 2 - 0.03, 0, goldDark);
-      bar(0.06, ART_H + 0.1, ART_W / 2 + 0.03, 0, goldDark);
-
-      // Painting texture inside the frame
-      new THREE.TextureLoader().load('assets/paintings/portrait.jpg', (tex) => {
-        tex.colorSpace = THREE.SRGBColorSpace;
-        const art = new THREE.Mesh(
-          new THREE.PlaneGeometry(ART_W, ART_H),
-          new THREE.MeshStandardMaterial({ map: tex, roughness: 0.85, metalness: 0.05 })
-        );
-        art.position.z = -0.06;
-        frameG.add(art);
-      });
-
-      frameG.position.y = 1.55;
-      frameG.scale.setScalar(1.35);
-      scene.add(frameG);
-
-      // --- Floating golden shards ---
-      const shards = new THREE.Group();
-      const shardGeo = new THREE.TetrahedronGeometry(0.11);
-      const shardMats = [
-        new THREE.MeshStandardMaterial({ color: 0xd4a94e, metalness: 0.9, roughness: 0.3 }),
-        new THREE.MeshStandardMaterial({ color: 0x2dd4bf, metalness: 0.7, roughness: 0.4 }),
-      ];
-      const shardData = [];
-      for (let i = 0; i < 42; i++) {
-        const m = new THREE.Mesh(shardGeo, shardMats[i % 5 === 0 ? 1 : 0]);
-        const a = Math.random() * Math.PI * 2;
-        const r = 3.4 + Math.random() * 3.4;
-        m.position.set(Math.cos(a) * r, (Math.random() - 0.5) * 7, Math.sin(a) * r * 0.6 - 1);
-        m.rotation.set(Math.random() * 3, Math.random() * 3, Math.random() * 3);
-        const s = 0.5 + Math.random() * 1.1;
-        m.scale.setScalar(s);
-        shards.add(m);
-        shardData.push({ m: m, sp: 0.2 + Math.random() * 0.5, ph: Math.random() * 6.28, y0: m.position.y });
-      }
-      scene.add(shards);
-
-      function resize() {
-        const w = canvas.clientWidth, h = canvas.clientHeight;
-        renderer.setSize(w, h, false);
-        renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.75));
-        camera.aspect = w / h;
-        camera.updateProjectionMatrix();
-      }
-      resize();
-      window.addEventListener('resize', resize);
-
-      let visible = true;
-      new IntersectionObserver((es) => { visible = es[0].isIntersecting; }).observe(canvas);
-
-      const mouse = { x: 0, y: 0 };
-      window.addEventListener('pointermove', (e) => {
-        mouse.x = (e.clientX / window.innerWidth - 0.5) * 2;
-        mouse.y = (e.clientY / window.innerHeight - 0.5) * 2;
-      }, { passive: true });
-
-      const clock = new THREE.Clock();
-      (function animate() {
-        requestAnimationFrame(animate);
-        if (!visible) return;
-        const t = clock.getElapsedTime();
-        // Slow, stately rotation — clearly alive, never frantic
-        frameG.rotation.y = Math.sin(t * 0.28) * 0.32;
-        frameG.rotation.x = Math.sin(t * 0.2) * 0.06;
-        frameG.position.y = 1.55 + Math.sin(t * 0.5) * 0.12;
-        shardData.forEach((s) => {
-          s.m.rotation.x += 0.004 * s.sp;
-          s.m.rotation.y += 0.006 * s.sp;
-          s.m.position.y = s.y0 + Math.sin(t * s.sp + s.ph) * 0.5;
-        });
-        // gentle camera parallax toward the cursor
-        camera.position.x += (mouse.x * 1.1 - camera.position.x) * 0.04;
-        camera.position.y += (0.8 - mouse.y * 0.7 - camera.position.y) * 0.04;
-        camera.lookAt(0, 0.8, 0);
-        renderer.render(scene, camera);
-      })();
-    }).catch(() => { /* CSS backdrop carries the landing on its own */ });
+    // The landing page is fully static: gallery-hall.jpg hero, featured
+    // strips, quote, stats. Toast + shared chrome above are all it needs.
   }
 
   /* ================================================================
@@ -180,36 +63,40 @@
     portrait: {
       lot: '1', title: 'Gilded Reverie', artist: 'Elena Vasquez', medium: 'Oil on canvas · 120 × 150 cm',
       desc: 'A chiaroscuro portrait that seems lit from within. Vasquez paints her sitter emerging from deep shadow, the champagne-gold shawl catching a light that isn\u2019t in the room \u2014 only in the painting.',
-      palette: { accent: '#E8A87C', deep: '#C97B4A', glow: 'rgba(232,168,124,0.45)', tint: 'rgba(120,60,30,0.16)' },
+      palette: { accent: '#E8A87C', deep: '#C97B4A', glow: 'rgba(232,168,124,0.45)', tint: 'rgba(232,168,124,0.14)' },
     },
     landscape: {
       lot: '2', title: 'Emerald Dawn', artist: 'Marcus Chen', medium: 'Oil on linen · 90 × 120 cm',
       desc: 'Mist lifts off a green valley at first light. Chen\u2019s layered glazes give the sunrise a physical warmth \u2014 collectors describe standing in front of it as stepping outside.',
-      palette: { accent: '#3DD598', deep: '#1E9E6A', glow: 'rgba(61,213,152,0.40)', tint: 'rgba(20,90,60,0.16)' },
+      palette: { accent: '#14B8A6', deep: '#0E8A7F', glow: 'rgba(20,184,166,0.40)', tint: 'rgba(20,184,166,0.12)' },
     },
     abstract: {
       lot: '3', title: 'Auric Tides', artist: 'Yuki Tanaka', medium: 'Mixed media · 150 × 150 cm',
       desc: 'Gold and emerald strokes surge across black like a tide that never recedes. Tanaka works the canvas flat, pouring and dragging pigment until the surface holds light like water.',
-      palette: { accent: '#C084FC', deep: '#9333EA', glow: 'rgba(192,132,252,0.45)', tint: 'rgba(90,40,140,0.18)' },
+      palette: { accent: '#A855F7', deep: '#7E22CE', glow: 'rgba(168,85,247,0.40)', tint: 'rgba(168,85,247,0.12)' },
     },
     stilllife: {
       lot: '4', title: 'Harvest of Shadows', artist: 'Isabelle Moreau', medium: 'Oil on panel · 80 × 100 cm',
       desc: 'Peonies and figs arranged like a held breath. Moreau\u2019s still lifes are quiet dramas \u2014 every petal placed, every shadow deliberate, nothing accidental on the panel.',
-      palette: { accent: '#E0655F', deep: '#B23A3A', glow: 'rgba(224,101,95,0.40)', tint: 'rgba(120,35,35,0.16)' },
+      palette: { accent: '#E0655F', deep: '#B23A3A', glow: 'rgba(224,101,95,0.40)', tint: 'rgba(224,101,95,0.12)' },
     },
     seascape: {
       lot: '5', title: 'Moonlit Crossing', artist: 'James Okafor', medium: 'Oil on canvas · 100 × 140 cm',
       desc: 'A lone vessel crosses a moonlit sea. Okafor paints night water the way others paint fire \u2014 it moves. Stand close and the waves keep a rhythm you can almost hear.',
-      palette: { accent: '#38BDF8', deep: '#0E7FB8', glow: 'rgba(56,189,248,0.40)', tint: 'rgba(20,70,110,0.18)' },
+      palette: { accent: '#0EA5E9', deep: '#0369A1', glow: 'rgba(14,165,233,0.40)', tint: 'rgba(14,165,233,0.12)' },
     },
     botanical: {
       lot: '6', title: 'Nocturne in Bloom', artist: 'Sofia Lindqvist', medium: 'Watercolor & ink · 70 × 90 cm',
       desc: 'A dark botanical study where night-blooming flowers open against ink-black paper. Lindqvist\u2019s linework is surgical; her washes are weather.',
-      palette: { accent: '#A3D65C', deep: '#6FA32E', glow: 'rgba(163,214,92,0.40)', tint: 'rgba(60,100,40,0.16)' },
+      palette: { accent: '#84CC16', deep: '#4D7C0F', glow: 'rgba(132,204,22,0.40)', tint: 'rgba(132,204,22,0.12)' },
     },
   };
 
   function initGallery() {
+    /* ---------- Detail modal state (declared FIRST — tick() reads these) ---------- */
+    let detailOpenFor = null;
+    let detailTimeEl = $('#detailTime');
+
     /* ---------- Lot state ---------- */
     const lots = {};
     $$('.lot').forEach((card) => {
@@ -234,6 +121,14 @@
     let heroBids = 148;
     const PADDLES = ['Paddle 214', 'Paddle 087', 'Paddle 156', 'Paddle 302', 'Paddle 119', 'Paddle 268'];
     const pick = (arr) => arr[Math.floor(Math.random() * arr.length)];
+
+    /* ---------- Countdown helpers (needed by tick + modal) ---------- */
+    function pad(n) { return String(n).padStart(2, '0'); }
+    function fmtShort(ms) {
+      const s = Math.max(0, Math.floor(ms / 1000));
+      const h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60), sec = s % 60;
+      return h > 0 ? h + 'h ' + pad(m) + 'm' : m + 'm ' + pad(sec) + 's';
+    }
 
     /* ---------- Bidding ---------- */
     function renderLot(id) {
@@ -279,12 +174,6 @@
     });
     const spotEnd = Date.now() + 134 * 60000;
     const cdH = $('#cdH'), cdM = $('#cdM'), cdS = $('#cdS');
-    function pad(n) { return String(n).padStart(2, '0'); }
-    function fmtShort(ms) {
-      const s = Math.max(0, Math.floor(ms / 1000));
-      const h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60), sec = s % 60;
-      return h > 0 ? h + 'h ' + pad(m) + 'm' : m + 'm ' + pad(sec) + 's';
-    }
     function tick() {
       const now = Date.now();
       timers.forEach((t) => { t.el.textContent = fmtShort(t.end - now); });
@@ -307,7 +196,7 @@
     tick();
     setInterval(tick, 1000);
 
-    /* ---------- 3D tilt on cards (the spark) ---------- */
+    /* ---------- 3D tilt on cards ---------- */
     const fine = window.matchMedia('(hover: hover) and (pointer: fine)').matches;
     if (fine && !reduceMotion) {
       $$('.lot').forEach((card) => {
@@ -385,10 +274,9 @@
     const dBackdrop = $('#detailBackdrop'), dModal = $('#detailModal'),
           dImg = $('#detailImg'), dLotNo = $('#detailLotNo'), dTitle = $('#detailTitle'),
           dArtist = $('#detailArtist'), dDesc = $('#detailDesc'),
-          dBid = $('#detailBid'), detailTimeEl0 = $('#detailTime'),
+          dBid = $('#detailBid'),
           dBidBtn = $('#detailBidBtn'), dClose = $('#detailClose');
-    let detailTimeEl = detailTimeEl0;
-    let detailOpenFor = null, lastFocus = null;
+    let lastFocus = null;
 
     function renderDetail(id) {
       const lot = lots[id];
@@ -417,7 +305,7 @@
       dDesc.textContent = meta.desc;
       detailOpenFor = id;
       renderDetail(id);
-      detailTimeEl.textContent = fmtShort(lot.timeEnd - Date.now());
+      if (detailTimeEl) detailTimeEl.textContent = fmtShort(lot.timeEnd - Date.now());
       lastFocus = document.activeElement;
       dBackdrop.hidden = false;
       document.body.style.overflow = 'hidden';
@@ -434,6 +322,9 @@
       el.addEventListener('click', (e) => {
         e.stopPropagation();
         openDetail(el.dataset.detail);
+      });
+      el.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); openDetail(el.dataset.detail); }
       });
     });
     dClose.addEventListener('click', closeDetail);
