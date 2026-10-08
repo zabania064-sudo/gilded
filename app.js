@@ -196,11 +196,12 @@
     tick();
     setInterval(tick, 1000);
 
-    /* ---------- 3D tilt on cards ---------- */
+    /* ---------- 3D tilt on the focused deck card ---------- */
     const fine = window.matchMedia('(hover: hover) and (pointer: fine)').matches;
     if (fine && !reduceMotion) {
       $$('.lot').forEach((card) => {
         card.addEventListener('pointermove', (e) => {
+          if (!card.classList.contains('is-focus')) return;
           const r = card.getBoundingClientRect();
           const px = (e.clientX - r.left) / r.width - 0.5;
           const py = (e.clientY - r.top) / r.height - 0.5;
@@ -253,167 +254,226 @@
           lot.card.classList.toggle('is-hidden', !show);
           if (show) visible++;
         });
-        if (gridEmpty) gridEmpty.hidden = visible !== 0;
-        refreshRail(true);
+        refreshDeck();
       });
     });
 
-    /* ---------- Gallery rail: horizontal scroll experience ----------
-       Drag / swipe with momentum, snap-to-card, edge peek, hanging-wire
-       progress, brass marker, dots, arrows, keyboard. Side cards get a
-       subtle 3D perspective (rotateY away from center + scale + daylight
-       veil); the centered card is straight-on and fully lit.            */
-    const railViewport = $('#railViewport'), railTrack = $('#lotGrid'),
-          railPrev = $('#railPrev'), railNext = $('#railNext'),
-          railWire = $('#railWire'), railMarker = $('#railMarker'),
-          railDots = $('#railDots');
-    let railCards = [];
+    /* ---------- Card deck: shuffle-through experience ----------
+       One focused card front and center; the rest fan behind it like a
+       held deck of cards. Advancing flicks the top card off (deal-out)
+       while the next springs forward. Swipe/drag with flick velocity,
+       arrows, dots, counter, keyboard. Only the focused card is
+       interactive. Wrap-around: the deck cycles endlessly.            */
+    const deckStage = $('#deckStage'), deckStack = $('#lotGrid'),
+          deckPrev = $('#deckPrev'), deckNext = $('#deckNext'),
+          deckDots = $('#deckDots'), deckCount = $('#deckCount');
+    let deckCards = [];
+    let deckIndex = 0;
+    let deckAnimating = false;
+    let deckTimeout = 0;
+
+    // fan positions for cards behind the focus (rel = 1..5)
+    const BEHIND_SPOTS = [
+      { x: 16,  y: 12, rot: 3.5,  scale: 0.965, dim: 0.10, op: 1 },
+      { x: -14, y: 24, rot: -4.5, scale: 0.93,  dim: 0.20, op: 1 },
+      { x: 22,  y: 36, rot: 6,    scale: 0.895, dim: 0.30, op: 1 },
+      { x: -20, y: 48, rot: -7,   scale: 0.86,  dim: 0.38, op: 0.9 },
+      { x: 10,  y: 60, rot: 2.5,  scale: 0.83,  dim: 0.45, op: 0 },
+    ];
+    const deckSpread = () => (window.innerWidth < 720 ? 0.55 : 1);
+
+    function setDeckProps(card, s) {
+      card.style.setProperty('--dx', s.x + 'px');
+      card.style.setProperty('--dy', s.y + 'px');
+      card.style.setProperty('--drot', s.rot + 'deg');
+      card.style.setProperty('--dscale', s.scale);
+      card.style.setProperty('--ddim', s.dim);
+      card.style.setProperty('--dop', s.op);
+    }
     function visibleLotCards() {
       return Object.values(lots)
         .filter((l) => !l.card.classList.contains('is-hidden'))
         .map((l) => l.card);
     }
-    function nearestRailIndex() {
-      if (!railCards.length || !railViewport) return 0;
-      const mid = railViewport.scrollLeft + railViewport.clientWidth / 2;
-      let best = 0, bestD = Infinity;
-      railCards.forEach((c, i) => {
-        const d = Math.abs(c.offsetLeft + c.offsetWidth / 2 - mid);
-        if (d < bestD) { bestD = d; best = i; }
+    function layoutDeck() {
+      const n = deckCards.length;
+      const spread = deckSpread();
+      deckCards.forEach((card, i) => {
+        const rel = (i - deckIndex + n) % n;
+        const focus = rel === 0;
+        card.classList.toggle('is-focus', focus);
+        card.classList.toggle('is-behind', !focus);
+        try { card.inert = !focus; } catch (err) { /* older browsers */ }
+        card.setAttribute('aria-hidden', focus ? 'false' : 'true');
+        card.style.zIndex = focus ? 50 : 50 - rel;
+        if (focus) {
+          setDeckProps(card, { x: 0, y: 0, rot: 0, scale: 1, dim: 0, op: 1 });
+        } else {
+          const spot = BEHIND_SPOTS[Math.min(rel - 1, BEHIND_SPOTS.length - 1)];
+          const hide = rel > BEHIND_SPOTS.length;
+          setDeckProps(card, {
+            x: +(spot.x * spread).toFixed(1),
+            y: +(spot.y * spread).toFixed(1),
+            rot: +(spot.rot * (spread < 1 ? 0.7 : 1)).toFixed(2),
+            scale: spot.scale,
+            dim: spot.dim,
+            op: (reduceMotion || hide) ? 0 : spot.op,
+          });
+        }
       });
-      return best;
+      buildDeckDots();
+      updateDeckChrome();
     }
-    function scrollToRailCard(i, instant) {
-      const card = railCards[Math.max(0, Math.min(railCards.length - 1, i))];
-      if (!card || !railViewport) return;
-      const left = card.offsetLeft - (railViewport.clientWidth - card.offsetWidth) / 2;
-      railViewport.scrollTo({ left: left, behavior: (instant || reduceMotion) ? 'auto' : 'smooth' });
-    }
-    function buildRailDots() {
-      if (!railDots) return;
-      railDots.innerHTML = '';
-      railCards.forEach((card, i) => {
+    function buildDeckDots() {
+      if (!deckDots) return;
+      deckDots.innerHTML = '';
+      deckCards.forEach((card, i) => {
         const lot = lots[card.dataset.lot];
         const b = document.createElement('button');
         b.type = 'button';
-        b.className = 'rail-dot';
+        b.className = 'deck-dot';
         b.setAttribute('aria-label', 'Go to Lot ' + card.dataset.lot + ': ' + (lot ? lot.title : ''));
         b.innerHTML = '<i aria-hidden="true"></i>';
-        b.addEventListener('click', () => scrollToRailCard(i));
-        railDots.appendChild(b);
+        b.addEventListener('click', () => goToDeck(i));
+        deckDots.appendChild(b);
       });
     }
-    let railRaf = 0;
-    function updateRail() {
-      if (!railViewport) return;
-      const max = Math.max(0, railViewport.scrollWidth - railViewport.clientWidth);
-      const p = max > 0 ? Math.min(1, Math.max(0, railViewport.scrollLeft / max)) : 0;
-      if (railWire && railMarker) {
-        const x = p * (railWire.clientWidth - railMarker.offsetWidth);
-        railMarker.style.transform = 'translateX(' + x.toFixed(1) + 'px) translateY(-50%)';
-      }
-      const atStart = railViewport.scrollLeft <= 4;
-      const atEnd = railViewport.scrollLeft >= max - 4;
-      if (railPrev) railPrev.disabled = atStart || !railCards.length;
-      if (railNext) railNext.disabled = atEnd || !railCards.length;
-      const ni = nearestRailIndex();
-      if (railDots) Array.from(railDots.children).forEach((d, i) => {
-        d.classList.toggle('is-active', i === ni);
-        if (i === ni) d.setAttribute('aria-current', 'true');
+    function updateDeckChrome() {
+      const n = deckCards.length;
+      if (deckCount) deckCount.innerHTML = n ? '<strong>' + (deckIndex + 1) + '</strong> / ' + n : '';
+      if (deckDots) Array.from(deckDots.children).forEach((d, i) => {
+        d.classList.toggle('is-active', i === deckIndex);
+        if (i === deckIndex) d.setAttribute('aria-current', 'true');
         else d.removeAttribute('aria-current');
       });
-      // 3D perspective pass (skipped entirely under prefers-reduced-motion)
-      if (!reduceMotion) {
-        const vMid = railViewport.scrollLeft + railViewport.clientWidth / 2;
-        const vW = Math.max(1, railViewport.clientWidth);
-        railCards.forEach((card, i) => {
-          const cMid = card.offsetLeft + card.offsetWidth / 2;
-          const off = (cMid - vMid) / vW;
-          const clamped = Math.max(-1.4, Math.min(1.4, off));
-          const mag = Math.min(Math.abs(clamped), 1);
-          card.style.setProperty('--rail-ry', (clamped * 16).toFixed(2) + 'deg');
-          card.style.setProperty('--rail-scale', (1 - mag * 0.055).toFixed(3));
-          card.style.setProperty('--rail-dim', (mag * 0.32).toFixed(2));
-          card.classList.toggle('is-center', i === ni);
-        });
-      } else {
-        railCards.forEach((card) => card.classList.remove('is-center'));
-      }
+      const few = n < 2;
+      if (deckPrev) deckPrev.disabled = few;
+      if (deckNext) deckNext.disabled = few;
     }
-    function queueRailUpdate() {
-      if (railRaf) return;
-      railRaf = requestAnimationFrame(() => { railRaf = 0; updateRail(); });
+    function goToDeck(i, dir) {
+      const n = deckCards.length;
+      if (!n || deckAnimating) return;
+      const next = ((i % n) + n) % n;
+      if (next === deckIndex) return;
+      if (typeof dir === 'undefined') dir = next > deckIndex ? 1 : -1;
+
+      if (reduceMotion) { deckIndex = next; layoutDeck(); return; }
+
+      deckAnimating = true;
+      const oldCard = deckCards[deckIndex];
+      deckIndex = next;
+      // flick the old top card off in the direction of travel…
+      oldCard.classList.add(dir > 0 ? 'deal-out-next' : 'deal-out-prev');
+      layoutDeck(); // …while the next card springs forward and the rest settle
+      oldCard.style.zIndex = 60; // stay above while exiting
+
+      clearTimeout(deckTimeout);
+      deckTimeout = setTimeout(() => {
+        // snap the exited card to its new back-of-deck spot while invisible
+        const rel = (deckCards.indexOf(oldCard) - deckIndex + n) % n;
+        oldCard.classList.add('no-trans');
+        oldCard.classList.remove('deal-out-next', 'deal-out-prev');
+        oldCard.style.zIndex = 50 - rel;
+        void oldCard.offsetWidth;
+        oldCard.classList.remove('no-trans');
+        deckAnimating = false;
+      }, 400);
     }
-    function refreshRail(resetScroll) {
-      railCards = visibleLotCards();
-      buildRailDots();
-      if (resetScroll && railViewport) railViewport.scrollTo({ left: 0, behavior: 'auto' });
-      updateRail();
+    function refreshDeck() {
+      clearTimeout(deckTimeout);
+      deckAnimating = false;
+      deckCards = visibleLotCards();
+      deckIndex = 0;
+      deckStack.classList.add('no-trans');
+      deckCards.forEach((c) => c.classList.remove('deal-out-next', 'deal-out-prev', 'is-dragging', 'no-trans'));
+      layoutDeck();
+      void deckStack.offsetWidth;
+      deckStack.classList.remove('no-trans');
+      if (gridEmpty) gridEmpty.hidden = deckCards.length !== 0;
     }
 
-    if (railViewport) {
-      /* mouse / pen drag-to-scroll (touch uses native momentum scrolling) */
-      let dStartX = null, dStartScroll = 0, dMoved = false;
-      railViewport.addEventListener('pointerdown', (e) => {
-        if (e.pointerType === 'touch' || e.button !== 0) return;
-        dStartX = e.clientX; dStartScroll = railViewport.scrollLeft; dMoved = false;
-        try { railViewport.setPointerCapture(e.pointerId); } catch (err) { /* noop */ }
+    if (deckStage) {
+      /* swipe / drag with flick velocity (touch + mouse) */
+      let dgX = null, dgY = null, dgMoved = false, lastX = 0, lastT = 0, vel = 0;
+      let suppressClick = false;
+      const focusCard = () => deckCards[deckIndex];
+      deckStage.addEventListener('pointerdown', (e) => {
+        if (deckAnimating || (e.pointerType === 'mouse' && e.button !== 0)) return;
+        const card = focusCard();
+        if (!card) return;
+        dgX = e.clientX; dgY = e.clientY; lastX = e.clientX;
+        lastT = performance.now(); dgMoved = false; vel = 0;
+        try { deckStage.setPointerCapture(e.pointerId); } catch (err) { /* noop */ }
       });
-      railViewport.addEventListener('pointermove', (e) => {
-        if (dStartX === null) return;
-        const dx = e.clientX - dStartX;
-        if (!dMoved && Math.abs(dx) > 8) { dMoved = true; railViewport.classList.add('is-dragging'); }
-        if (dMoved) railViewport.scrollLeft = dStartScroll - dx;
+      deckStage.addEventListener('pointermove', (e) => {
+        if (dgX === null) return;
+        const dx = e.clientX - dgX, dy = e.clientY - dgY;
+        const now = performance.now();
+        vel = (e.clientX - lastX) / Math.max(1, now - lastT);
+        lastX = e.clientX; lastT = now;
+        if (!dgMoved && Math.abs(dx) > 12 && Math.abs(dx) > Math.abs(dy) * 1.2) {
+          dgMoved = true;
+          const card = focusCard();
+          if (card) card.classList.add('is-dragging');
+        }
+        if (dgMoved) {
+          const card = focusCard();
+          if (card) {
+            card.style.setProperty('--dx', dx.toFixed(1) + 'px');
+            card.style.setProperty('--drot', (dx * 0.045).toFixed(2) + 'deg');
+          }
+        }
       });
-      const endRailDrag = () => {
-        dStartX = null;
-        if (dMoved) {
-          // hold the flag one tick so the capture-phase click guard below can suppress it
-          setTimeout(() => { dMoved = false; railViewport.classList.remove('is-dragging'); }, 60);
+      const endDeckDrag = (e) => {
+        if (dgX === null) return;
+        const dx = e.clientX - dgX;
+        const wasMoved = dgMoved;
+        if (performance.now() - lastT > 120) vel = 0; // stale flick
+        const card = focusCard();
+        if (card) card.classList.remove('is-dragging');
+        dgX = null; dgMoved = false;
+        if (wasMoved) {
+          suppressClick = true;
+          setTimeout(() => { suppressClick = false; }, 80);
+          if (card) {
+            if (Math.abs(dx) > 90 || Math.abs(vel) > 0.45) {
+              goToDeck(deckIndex + (dx < 0 ? 1 : -1), dx < 0 ? 1 : -1);
+            } else {
+              // snap back into the deck
+              card.style.setProperty('--dx', '0px');
+              card.style.setProperty('--drot', '0deg');
+            }
+          }
         }
       };
-      railViewport.addEventListener('pointerup', endRailDrag);
-      railViewport.addEventListener('pointercancel', endRailDrag);
-      railViewport.addEventListener('click', (e) => {
-        if (dMoved) { e.preventDefault(); e.stopPropagation(); }
+      deckStage.addEventListener('pointerup', endDeckDrag);
+      deckStage.addEventListener('pointercancel', endDeckDrag);
+      // swallow the click that follows a drag so cards/buttons don't misfire
+      deckStage.addEventListener('click', (e) => {
+        if (suppressClick) { e.preventDefault(); e.stopPropagation(); }
       }, true);
 
-      /* wheel: horizontal intent scrolls the rail; vertical passes through to the page */
-      railViewport.addEventListener('wheel', (e) => {
-        const horiz = (e.shiftKey && e.deltaX === 0) ? e.deltaY : e.deltaX;
-        if (horiz !== 0 && Math.abs(horiz) >= Math.abs(e.deltaY)) {
-          e.preventDefault();
-          railViewport.scrollLeft += horiz;
-        }
-      }, { passive: false });
-
-      /* keyboard browsing */
-      railViewport.addEventListener('keydown', (e) => {
-        if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') {
-          e.preventDefault();
-          scrollToRailCard(nearestRailIndex() + (e.key === 'ArrowRight' ? 1 : -1));
-        } else if (e.key === 'Home') { e.preventDefault(); scrollToRailCard(0, true); }
-        else if (e.key === 'End') { e.preventDefault(); scrollToRailCard(railCards.length - 1, true); }
+      /* keyboard shuffle */
+      deckStage.addEventListener('keydown', (e) => {
+        if (e.key === 'ArrowRight') { e.preventDefault(); goToDeck(deckIndex + 1, 1); }
+        else if (e.key === 'ArrowLeft') { e.preventDefault(); goToDeck(deckIndex - 1, -1); }
+        else if (e.key === 'Home') { e.preventDefault(); goToDeck(0, -1); }
+        else if (e.key === 'End') { e.preventDefault(); goToDeck(deckCards.length - 1, 1); }
       });
 
-      railViewport.addEventListener('scroll', queueRailUpdate, { passive: true });
-      window.addEventListener('resize', queueRailUpdate);
+      window.addEventListener('resize', () => layoutDeck());
     }
-    if (railPrev) railPrev.addEventListener('click', () => scrollToRailCard(nearestRailIndex() - 1));
-    if (railNext) railNext.addEventListener('click', () => scrollToRailCard(nearestRailIndex() + 1));
-    refreshRail(false);
+    if (deckPrev) deckPrev.addEventListener('click', () => goToDeck(deckIndex - 1, -1));
+    if (deckNext) deckNext.addEventListener('click', () => goToDeck(deckIndex + 1, 1));
+    refreshDeck();
 
-    /* ---------- Scroll spotlight ---------- */
+
+    /* ---------- Scroll entrance ---------- */
     const io = new IntersectionObserver((entries) => {
       entries.forEach((e) => {
-        if (e.isIntersecting) {
-          e.target.classList.add('in-view');
-          e.target.classList.add('spotlit');
-        } else {
-          e.target.classList.remove('spotlit');
-        }
+        if (e.isIntersecting) e.target.classList.add('in-view');
       });
-    }, { threshold: 0.35 });
+    }, { threshold: 0.25 });
     $$('.lot').forEach((card) => io.observe(card));
 
     /* ---------- Painting-adaptive detail modal (signature) ---------- */
