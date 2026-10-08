@@ -93,7 +93,7 @@
       <div class="section-head">
         <p class="eyebrow">The catalogue</p>
         <h2 id="lotsTitle">Live <em>auctions</em></h2>
-        <p class="section-sub">Six exceptional works. Every bid is binding, every provenance verified. Select any painting to view its details.</p>
+        <p class="section-sub">Six exceptional works. Every bid is binding, every provenance verified. Drag or swipe through the catalogue — select any painting to view its details.</p>
       </div>
       <div class="chips" role="group" aria-label="Filter lots by category">
         <button class="chip is-active" type="button" data-filter="all">All</button>
@@ -104,7 +104,12 @@
         <button class="chip" type="button" data-filter="seascape">Seascape</button>
         <button class="chip" type="button" data-filter="botanical">Botanical</button>
       </div>
-      <div class="grid" id="lotGrid">
+      <div class="rail-shell">
+        <button class="rail-arrow rail-prev" id="railPrev" type="button" aria-label="Previous lots" aria-controls="railViewport">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>
+        </button>
+        <div class="rail-viewport" id="railViewport" tabindex="0" role="region" aria-roledescription="carousel" aria-label="Live auction lots. Use left and right arrow keys to browse.">
+          <div class="rail-track" id="lotGrid">
 
         <article class="lot" data-category="portraiture" data-painting="portrait" data-lot="1" data-bid="12400" data-increment="500">
           <div class="lot-media" data-detail="portrait" role="button" tabindex="0" aria-label="View details for Gilded Reverie">
@@ -246,7 +251,16 @@
           </div>
         </article>
 
+          </div>
+        </div>
+        <button class="rail-arrow rail-next" id="railNext" type="button" aria-label="Next lots" aria-controls="railViewport">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg>
+        </button>
       </div>
+      <div class="rail-progress" aria-hidden="true">
+        <div class="rail-wire" id="railWire"><span class="rail-marker" id="railMarker"></span></div>
+      </div>
+      <div class="rail-dots" id="railDots" role="group" aria-label="Jump to a lot"></div>
       <p class="grid-empty" id="gridEmpty" hidden>No lots in this category yet — try another.</p>
     </section>
 

@@ -254,8 +254,154 @@
           if (show) visible++;
         });
         if (gridEmpty) gridEmpty.hidden = visible !== 0;
+        refreshRail(true);
       });
     });
+
+    /* ---------- Gallery rail: horizontal scroll experience ----------
+       Drag / swipe with momentum, snap-to-card, edge peek, hanging-wire
+       progress, brass marker, dots, arrows, keyboard. Side cards get a
+       subtle 3D perspective (rotateY away from center + scale + daylight
+       veil); the centered card is straight-on and fully lit.            */
+    const railViewport = $('#railViewport'), railTrack = $('#lotGrid'),
+          railPrev = $('#railPrev'), railNext = $('#railNext'),
+          railWire = $('#railWire'), railMarker = $('#railMarker'),
+          railDots = $('#railDots');
+    let railCards = [];
+    function visibleLotCards() {
+      return Object.values(lots)
+        .filter((l) => !l.card.classList.contains('is-hidden'))
+        .map((l) => l.card);
+    }
+    function nearestRailIndex() {
+      if (!railCards.length || !railViewport) return 0;
+      const mid = railViewport.scrollLeft + railViewport.clientWidth / 2;
+      let best = 0, bestD = Infinity;
+      railCards.forEach((c, i) => {
+        const d = Math.abs(c.offsetLeft + c.offsetWidth / 2 - mid);
+        if (d < bestD) { bestD = d; best = i; }
+      });
+      return best;
+    }
+    function scrollToRailCard(i, instant) {
+      const card = railCards[Math.max(0, Math.min(railCards.length - 1, i))];
+      if (!card || !railViewport) return;
+      const left = card.offsetLeft - (railViewport.clientWidth - card.offsetWidth) / 2;
+      railViewport.scrollTo({ left: left, behavior: (instant || reduceMotion) ? 'auto' : 'smooth' });
+    }
+    function buildRailDots() {
+      if (!railDots) return;
+      railDots.innerHTML = '';
+      railCards.forEach((card, i) => {
+        const lot = lots[card.dataset.lot];
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.className = 'rail-dot';
+        b.setAttribute('aria-label', 'Go to Lot ' + card.dataset.lot + ': ' + (lot ? lot.title : ''));
+        b.innerHTML = '<i aria-hidden="true"></i>';
+        b.addEventListener('click', () => scrollToRailCard(i));
+        railDots.appendChild(b);
+      });
+    }
+    let railRaf = 0;
+    function updateRail() {
+      if (!railViewport) return;
+      const max = Math.max(0, railViewport.scrollWidth - railViewport.clientWidth);
+      const p = max > 0 ? Math.min(1, Math.max(0, railViewport.scrollLeft / max)) : 0;
+      if (railWire && railMarker) {
+        const x = p * (railWire.clientWidth - railMarker.offsetWidth);
+        railMarker.style.transform = 'translateX(' + x.toFixed(1) + 'px) translateY(-50%)';
+      }
+      const atStart = railViewport.scrollLeft <= 4;
+      const atEnd = railViewport.scrollLeft >= max - 4;
+      if (railPrev) railPrev.disabled = atStart || !railCards.length;
+      if (railNext) railNext.disabled = atEnd || !railCards.length;
+      const ni = nearestRailIndex();
+      if (railDots) Array.from(railDots.children).forEach((d, i) => {
+        d.classList.toggle('is-active', i === ni);
+        if (i === ni) d.setAttribute('aria-current', 'true');
+        else d.removeAttribute('aria-current');
+      });
+      // 3D perspective pass (skipped entirely under prefers-reduced-motion)
+      if (!reduceMotion) {
+        const vMid = railViewport.scrollLeft + railViewport.clientWidth / 2;
+        const vW = Math.max(1, railViewport.clientWidth);
+        railCards.forEach((card, i) => {
+          const cMid = card.offsetLeft + card.offsetWidth / 2;
+          const off = (cMid - vMid) / vW;
+          const clamped = Math.max(-1.4, Math.min(1.4, off));
+          const mag = Math.min(Math.abs(clamped), 1);
+          card.style.setProperty('--rail-ry', (clamped * 16).toFixed(2) + 'deg');
+          card.style.setProperty('--rail-scale', (1 - mag * 0.055).toFixed(3));
+          card.style.setProperty('--rail-dim', (mag * 0.32).toFixed(2));
+          card.classList.toggle('is-center', i === ni);
+        });
+      } else {
+        railCards.forEach((card) => card.classList.remove('is-center'));
+      }
+    }
+    function queueRailUpdate() {
+      if (railRaf) return;
+      railRaf = requestAnimationFrame(() => { railRaf = 0; updateRail(); });
+    }
+    function refreshRail(resetScroll) {
+      railCards = visibleLotCards();
+      buildRailDots();
+      if (resetScroll && railViewport) railViewport.scrollTo({ left: 0, behavior: 'auto' });
+      updateRail();
+    }
+
+    if (railViewport) {
+      /* mouse / pen drag-to-scroll (touch uses native momentum scrolling) */
+      let dStartX = null, dStartScroll = 0, dMoved = false;
+      railViewport.addEventListener('pointerdown', (e) => {
+        if (e.pointerType === 'touch' || e.button !== 0) return;
+        dStartX = e.clientX; dStartScroll = railViewport.scrollLeft; dMoved = false;
+        try { railViewport.setPointerCapture(e.pointerId); } catch (err) { /* noop */ }
+      });
+      railViewport.addEventListener('pointermove', (e) => {
+        if (dStartX === null) return;
+        const dx = e.clientX - dStartX;
+        if (!dMoved && Math.abs(dx) > 8) { dMoved = true; railViewport.classList.add('is-dragging'); }
+        if (dMoved) railViewport.scrollLeft = dStartScroll - dx;
+      });
+      const endRailDrag = () => {
+        dStartX = null;
+        if (dMoved) {
+          // hold the flag one tick so the capture-phase click guard below can suppress it
+          setTimeout(() => { dMoved = false; railViewport.classList.remove('is-dragging'); }, 60);
+        }
+      };
+      railViewport.addEventListener('pointerup', endRailDrag);
+      railViewport.addEventListener('pointercancel', endRailDrag);
+      railViewport.addEventListener('click', (e) => {
+        if (dMoved) { e.preventDefault(); e.stopPropagation(); }
+      }, true);
+
+      /* wheel: horizontal intent scrolls the rail; vertical passes through to the page */
+      railViewport.addEventListener('wheel', (e) => {
+        const horiz = (e.shiftKey && e.deltaX === 0) ? e.deltaY : e.deltaX;
+        if (horiz !== 0 && Math.abs(horiz) >= Math.abs(e.deltaY)) {
+          e.preventDefault();
+          railViewport.scrollLeft += horiz;
+        }
+      }, { passive: false });
+
+      /* keyboard browsing */
+      railViewport.addEventListener('keydown', (e) => {
+        if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') {
+          e.preventDefault();
+          scrollToRailCard(nearestRailIndex() + (e.key === 'ArrowRight' ? 1 : -1));
+        } else if (e.key === 'Home') { e.preventDefault(); scrollToRailCard(0, true); }
+        else if (e.key === 'End') { e.preventDefault(); scrollToRailCard(railCards.length - 1, true); }
+      });
+
+      railViewport.addEventListener('scroll', queueRailUpdate, { passive: true });
+      window.addEventListener('resize', queueRailUpdate);
+    }
+    if (railPrev) railPrev.addEventListener('click', () => scrollToRailCard(nearestRailIndex() - 1));
+    if (railNext) railNext.addEventListener('click', () => scrollToRailCard(nearestRailIndex() + 1));
+    refreshRail(false);
 
     /* ---------- Scroll spotlight ---------- */
     const io = new IntersectionObserver((entries) => {
