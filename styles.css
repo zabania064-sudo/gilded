@@ -380,9 +380,17 @@ section { scroll-margin-top: 80px; }
   box-shadow: var(--shadow-sm);
   pointer-events: none;
   will-change: transform, filter;
-  transition: transform 0.6s cubic-bezier(0.22, 0.9, 0.28, 1.05), opacity 0.45s ease, border-color 0.4s ease, box-shadow 0.4s ease;
+  transition: transform 0.6s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.45s ease, filter 0.45s ease, border-color 0.4s ease, box-shadow 0.4s ease;
 }
 @media (min-width: 1100px) { .lot { width: min(560px, 58vw); } }
+@media (min-width: 1600px) { .lot { width: 600px; } }
+/* Large screens: let the ring breathe — wider stage, capped so it stays
+   composed on ultrawide monitors instead of stretching absurdly. */
+@media (min-width: 1400px) {
+  .lots { max-width: 1480px; }
+  .ring-shell { max-width: 1400px; }
+  .ring-stack { padding: 48px 24px 72px; }
+}
 .lot::before {
   content: ""; position: absolute; inset: 0; z-index: 1; border-radius: inherit;
   background: rgba(253, 251, 245, var(--ddim));

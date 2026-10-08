@@ -279,10 +279,13 @@
       return r;
     };
     // ring geometry follows the card width so side cards peek symmetrically
-    // (wide ellipse: generous spacing, depth read via blur/dim/rotation)
+    // (wide ellipse: generous spacing, depth read via blur/dim/rotation).
+    // Large screens: card caps at 600px and the stage caps at 1400px so the
+    // ring stays composed on a big monitor instead of stretching wide.
     const ringGeom = () => {
       const w = window.innerWidth;
-      const cardW = w < 1100 ? Math.min(w * 0.86, 460) : Math.min(560, w * 0.58);
+      const cardW = w < 1100 ? Math.min(w * 0.86, 460)
+                  : w < 1600 ? Math.min(560, w * 0.58) : 600;
       return { A: cardW * 1.02, B: cardW * 0.78, cardW };
     };
 
@@ -364,17 +367,19 @@
       if (ringPrev) ringPrev.disabled = few;
       if (ringNext) ringNext.disabled = few;
     }
-    // tween ringOffset -> target (in card units), then commit
+    // tween ringOffset -> target (in card units), then commit.
+    // Smooth premium glide: easeOutQuint — fast start, gentle settle,
+    // zero oscillation (the old easeOutBack overshoot read as wobble).
     function animateOffset(target, dur, done) {
       cancelAnimationFrame(ringAnim);
       const from = ringOffset;
       const t0 = performance.now();
       ringStack.classList.add('no-trans');
       ringTweening = true;
-      const easeOS = (t) => { const c = 1.5; return 1 + (c + 1) * Math.pow(t - 1, 3) + c * Math.pow(t - 1, 2); };
+      const easeGlide = (t) => 1 - Math.pow(1 - t, 5);
       const step = (now) => {
         const t = Math.min(1, (now - t0) / dur);
-        ringOffset = from + (target - from) * easeOS(t);
+        ringOffset = from + (target - from) * easeGlide(t);
         positionRing();
         if (t < 1) { ringAnim = requestAnimationFrame(step); }
         else {
@@ -403,7 +408,7 @@
       if (delta > n / 2) delta -= n;
       if (delta < -n / 2) delta += n;
       if (reduceMotion || n < 2) { commitIndex(delta); return; }
-      animateOffset(delta, 520, () => commitIndex(delta));
+      animateOffset(delta, 460, () => commitIndex(delta));
     }
     function refreshRing() {
       cancelAnimationFrame(ringAnim);
@@ -422,7 +427,7 @@
       /* drag / swipe with flick velocity (touch + mouse) */
       let px0 = null, py0 = null, moved = false, lastX = 0, lastT = 0, vel = 0;
       let suppressClick = false;
-      const pxPerCard = () => ringGeom().cardW * 0.85;
+      const pxPerCard = () => ringGeom().cardW * 0.75;
       ringStage.addEventListener('pointerdown', (e) => {
         if (e.pointerType === 'mouse' && e.button !== 0) return;
         if (ringCards.length < 2) return;
@@ -440,7 +445,7 @@
         const now = performance.now();
         vel = (e.clientX - lastX) / Math.max(1, now - lastT);
         lastX = e.clientX; lastT = now;
-        if (!moved && Math.abs(dx) > 8 && Math.abs(dx) > Math.abs(dy) * 1.15) moved = true;
+        if (!moved && Math.abs(dx) > 6 && Math.abs(dx) > Math.abs(dy) * 1.15) moved = true;
         if (moved) { ringOffset = -(dx / pxPerCard()); positionRing(); }
       });
       const endRingDrag = (e) => {
@@ -453,13 +458,13 @@
         suppressClick = true;
         setTimeout(() => { suppressClick = false; }, 80);
         const ppc = pxPerCard();
-        // Commit threshold 0.35 slots (was effectively 0.5): small deliberate
-        // swipes advance the ring. Stronger flick projection (260, was 170) so
-        // short quick flicks carry too. Symmetric for both directions.
-        const raw = ringOffset + (vel * 260) / ppc;
-        const target = raw >= 0 ? Math.floor(raw + 0.65) : -Math.floor(-raw + 0.65);
+        // Effortless swipe: commit at 0.25 slots (~60-70px deliberate drag),
+        // strong flick projection (340) so even short quick flicks carry the
+        // ring. Symmetric for both directions; taps still disambiguated.
+        const raw = ringOffset + (vel * 340) / ppc;
+        const target = raw >= 0 ? Math.floor(raw + 0.75) : -Math.floor(-raw + 0.75);
         if (reduceMotion) { commitIndex(target); return; }
-        animateOffset(target, 480, () => commitIndex(target));
+        animateOffset(target, 420, () => commitIndex(target));
       };
       ringStage.addEventListener('pointerup', endRingDrag);
       ringStage.addEventListener('pointercancel', endRingDrag);
