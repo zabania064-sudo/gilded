@@ -329,6 +329,7 @@ a { color: var(--gold-deep); }
 /* ============ SECTIONS ============ */
 section { scroll-margin-top: 80px; }
 .lots, .steps, .about { max-width: 1240px; margin: 0 auto; padding: 96px 24px; }
+.lots { overflow-x: clip; }
 .section-head { text-align: center; max-width: 640px; margin: 0 auto 48px; }
 
 /* ============ FILTER CHIPS ============ */
@@ -344,36 +345,43 @@ section { scroll-margin-top: 80px; }
 .chip:active { transform: scale(0.94); box-shadow: var(--shadow-sm); }
 .chip.is-active { background: linear-gradient(135deg, #DDA93E, var(--gold-deep)); border-color: var(--gold-deep); color: #fff; font-weight: 600; box-shadow: 0 8px 22px rgba(201,150,46,0.4); text-shadow: 0 1px 2px rgba(90,60,10,0.3); }
 
-/* ============ LOT DECK — card shuffle experience ============ */
-.deck-shell { position: relative; max-width: 720px; margin: 0 auto; }
-.deck-stage {
-  perspective: 1400px;
+/* ============ LOT RING — circular carousel ============ */
+.ring-shell { position: relative; max-width: 1120px; margin: 0 auto; }
+.ring-stage {
+  perspective: 1600px;
   touch-action: pan-y;
   border-radius: var(--radius);
+  cursor: grab;
 }
-.deck-stage:focus-visible { outline: 3px solid var(--gold); outline-offset: 6px; }
-.deck-stack {
+.ring-stage:active { cursor: grabbing; }
+.ring-stage:focus-visible { outline: 3px solid var(--gold); outline-offset: 6px; }
+.ring-stack {
   display: grid;
   justify-items: center;
   align-items: start;
-  padding: 10px 34px 78px;
+  padding: 34px 12px 46px;
+  transform-style: preserve-3d;
 }
-.deck-stack.no-trans .lot { transition: none !important; }
+.ring-stack.no-trans .lot { transition: none !important; }
 .lot {
   grid-area: 1 / 1;
-  width: min(78vw, 420px);
+  width: min(86vw, 460px);
   --rx: 0deg; --ry: 0deg;
-  --dx: 0px; --dy: 0px; --hy: 0px; --drot: 0deg; --dscale: 1; --ddim: 0; --dop: 1;
+  --dx: 0px; --dy: 0px; --dz: 0px; --hy: 0px;
+  --drot: 0deg; --rry: 0deg; --dscale: 1; --ddim: 0; --dop: 1;
   position: relative;
   background: var(--card); border: 1px solid rgba(201, 150, 46, 0.22); border-radius: var(--radius);
   overflow: hidden; opacity: 0;
-  transform: translate(var(--dx), calc(var(--dy) + var(--hy))) rotate(var(--drot)) rotateX(var(--rx)) rotateY(var(--ry)) scale(var(--dscale));
+  transform: translate3d(var(--dx), calc(var(--dy) + var(--hy)), var(--dz)) rotate(var(--drot)) rotateX(var(--rx)) rotateY(calc(var(--rry) + var(--ry))) scale(var(--dscale));
   transform-style: preserve-3d;
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
   box-shadow: var(--shadow-sm);
   pointer-events: none;
-  transition: transform 0.55s cubic-bezier(0.22, 0.9, 0.28, 1.12), opacity 0.4s ease, border-color 0.4s ease, box-shadow 0.4s ease;
+  will-change: transform;
+  transition: transform 0.6s cubic-bezier(0.22, 0.9, 0.28, 1.05), opacity 0.45s ease, border-color 0.4s ease, box-shadow 0.4s ease;
 }
-@media (min-width: 1100px) { .lot { width: min(520px, 72vw); } }
+@media (min-width: 1100px) { .lot { width: min(560px, 58vw); } }
 .lot::before {
   content: ""; position: absolute; inset: 0; z-index: 1; border-radius: inherit;
   background: rgba(253, 251, 245, var(--ddim));
@@ -392,53 +400,40 @@ section { scroll-margin-top: 80px; }
 }
 .lot.is-hidden { display: none; }
 .lot.no-trans { transition: none !important; }
-.lot.is-dragging { transition: none; cursor: grabbing; }
-/* deal-out: the departing top card is flicked off the deck */
-.lot.deal-out-next {
-  --dx: 72% !important; --dy: -18% !important; --drot: 20deg !important;
-  --dscale: 0.88 !important; --dop: 0 !important;
-  transition: transform 0.34s cubic-bezier(0.55, 0.06, 0.85, 0.36), opacity 0.3s ease;
-}
-.lot.deal-out-prev {
-  --dx: -72% !important; --dy: -18% !important; --drot: -20deg !important;
-  --dscale: 0.88 !important; --dop: 0 !important;
-  transition: transform 0.34s cubic-bezier(0.55, 0.06, 0.85, 0.36), opacity 0.3s ease;
-}
 
 
-/* ---- deck chrome: arrows, counter, dots ---- */
-.deck-chrome { display: flex; align-items: center; justify-content: center; gap: 18px; margin-top: 4px; flex-wrap: wrap; }
-.deck-arrow {
-  width: 56px; height: 56px; border-radius: 50%; flex: 0 0 auto;
+/* ---- ring chrome: arrows, counter, dots ---- */
+.ring-chrome { display: flex; align-items: center; justify-content: center; gap: 18px; margin-top: 4px; flex-wrap: wrap; }
+.ring-arrow {
+  width: 60px; height: 60px; border-radius: 50%; flex: 0 0 auto;
   background: rgba(255, 255, 255, 0.95); border: 1px solid rgba(201, 150, 46, 0.5); color: var(--gold-deep);
   display: flex; align-items: center; justify-content: center; cursor: pointer;
   box-shadow: 0 10px 26px rgba(90, 64, 20, 0.18);
   transition: transform 0.22s cubic-bezier(0.2, 0.7, 0.3, 1.4), box-shadow 0.25s ease, opacity 0.25s ease, background 0.25s ease;
 }
-.deck-arrow:hover { transform: translateY(-3px) scale(1.07); box-shadow: 0 16px 34px rgba(201, 150, 46, 0.35); background: #fff; }
-.deck-arrow:active { transform: scale(0.9); }
-.deck-arrow:disabled { opacity: 0.3; cursor: default; }
-.deck-arrow:disabled:hover { transform: none; box-shadow: 0 10px 26px rgba(90, 64, 20, 0.18); }
-.deck-arrow:focus-visible { outline: 3px solid var(--gold); outline-offset: 2px; }
-.deck-count {
+.ring-arrow:hover { transform: translateY(-3px) scale(1.07); box-shadow: 0 16px 34px rgba(201, 150, 46, 0.35); background: #fff; }
+.ring-arrow:active { transform: scale(0.9); }
+.ring-arrow:disabled { opacity: 0.3; cursor: default; }
+.ring-arrow:disabled:hover { transform: none; box-shadow: 0 10px 26px rgba(90, 64, 20, 0.18); }
+.ring-arrow:focus-visible { outline: 3px solid var(--gold); outline-offset: 2px; }
+.ring-count {
   font-family: var(--serif); font-size: 1.1rem; color: var(--ink-soft);
   min-width: 76px; text-align: center; margin: 0; font-variant-numeric: tabular-nums;
 }
-.deck-count strong { color: var(--gold-deep); font-size: 1.6rem; }
-.deck-dots { display: flex; gap: 2px; justify-content: center; flex-wrap: wrap; }
-.deck-dot {
+.ring-count strong { color: var(--gold-deep); font-size: 1.6rem; }
+.ring-dots { display: flex; gap: 2px; justify-content: center; flex-wrap: wrap; }
+.ring-dot {
   width: 44px; height: 44px; display: flex; align-items: center; justify-content: center;
   background: none; border: 0; cursor: pointer; padding: 0;
 }
-.deck-dot i {
+.ring-dot i {
   width: 10px; height: 10px; border-radius: 50%; display: block;
   background: rgba(201, 150, 46, 0.3);
   transition: transform 0.25s cubic-bezier(0.2, 0.7, 0.3, 1.4), background 0.25s ease, box-shadow 0.25s ease;
 }
-.deck-dot:hover i { transform: scale(1.4); background: rgba(201, 150, 46, 0.6); }
-.deck-dot.is-active i { transform: scale(1.5); background: var(--gold); box-shadow: 0 0 12px rgba(201, 150, 46, 0.7); }
-.deck-dot:focus-visible { outline: 3px solid var(--gold); outline-offset: -8px; border-radius: 50%; }
-
+.ring-dot:hover i { transform: scale(1.4); background: rgba(201, 150, 46, 0.6); }
+.ring-dot.is-active i { transform: scale(1.5); background: var(--gold); box-shadow: 0 0 12px rgba(201, 150, 46, 0.7); }
+.ring-dot:focus-visible { outline: 3px solid var(--gold); outline-offset: -8px; border-radius: 50%; }
 /* ============ SPOTLIGHT ============ */
 .spotlight {
   background: linear-gradient(160deg, #FFF9EC, var(--paper-2) 72%);
@@ -683,9 +678,9 @@ section { scroll-margin-top: 80px; }
   .nav-mobile a { color: var(--ink); text-decoration: none; font-size: 1.1rem; min-height: 48px; display: flex; align-items: center; border-bottom: 1px solid rgba(201,150,46,0.2); transition: color 0.25s ease, padding-left 0.25s ease; }
   .nav-mobile a:hover { color: var(--gold-deep); padding-left: 8px; }
   .nav-mobile .btn { margin-top: 14px; }
-  .deck-stack { padding: 8px 20px 62px; }
-  .deck-arrow { width: 52px; height: 52px; }
-  .deck-chrome { gap: 12px; }
+  .ring-stack { padding: 22px 8px 36px; }
+  .ring-arrow { width: 56px; height: 56px; }
+  .ring-chrome { gap: 12px; }
   .feat-grid { grid-template-columns: 1fr; max-width: 480px; margin: 0 auto; }
   .countdown div { min-width: 0; flex: 1; }
   .spot-bid-val { font-size: 2.6rem; }

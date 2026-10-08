@@ -93,7 +93,7 @@
       <div class="section-head">
         <p class="eyebrow">The catalogue</p>
         <h2 id="lotsTitle">Live <em>auctions</em></h2>
-        <p class="section-sub">Six exceptional works. Every bid is binding, every provenance verified. Shuffle through the catalogue — one masterpiece at a time. Tap any painting to view its details.</p>
+        <p class="section-sub">Six exceptional works. Every bid is binding, every provenance verified. Spin the ring — one masterpiece at a time. Tap any painting to view its details.</p>
       </div>
       <div class="chips" role="group" aria-label="Filter lots by category">
         <button class="chip is-active" type="button" data-filter="all">All</button>
@@ -104,9 +104,9 @@
         <button class="chip" type="button" data-filter="seascape">Seascape</button>
         <button class="chip" type="button" data-filter="botanical">Botanical</button>
       </div>
-      <div class="deck-shell">
-        <div class="deck-stage" id="deckStage" tabindex="0" role="region" aria-roledescription="carousel" aria-label="Live auction lots. Use left and right arrow keys to shuffle through the lots.">
-          <div class="deck-stack" id="lotGrid">
+      <div class="ring-shell">
+        <div class="ring-stage" id="ringStage" tabindex="0" role="region" aria-roledescription="carousel" aria-label="Live auction lots. Use left and right arrow keys to spin the ring.">
+          <div class="ring-stack" id="lotGrid">
 
         <article class="lot" data-category="portraiture" data-painting="portrait" data-lot="1" data-bid="12400" data-increment="500">
           <div class="lot-media" data-detail="portrait" role="button" tabindex="0" aria-label="View details for Gilded Reverie">
@@ -250,13 +250,13 @@
 
           </div>
         </div>
-        <div class="deck-chrome">
-          <button class="deck-arrow deck-prev" id="deckPrev" type="button" aria-label="Previous lot" aria-controls="deckStage">
+        <div class="ring-chrome">
+          <button class="ring-arrow ring-prev" id="ringPrev" type="button" aria-label="Previous lot" aria-controls="ringStage">
             <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>
           </button>
-          <p class="deck-count" id="deckCount" aria-live="polite"><strong>1</strong> / 6</p>
-          <div class="deck-dots" id="deckDots" role="group" aria-label="Jump to a lot"></div>
-          <button class="deck-arrow deck-next" id="deckNext" type="button" aria-label="Next lot" aria-controls="deckStage">
+          <p class="ring-count" id="ringCount" aria-live="polite"><strong>1</strong> / 6</p>
+          <div class="ring-dots" id="ringDots" role="group" aria-label="Jump to a lot"></div>
+          <button class="ring-arrow ring-next" id="ringNext" type="button" aria-label="Next lot" aria-controls="ringStage">
             <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg>
           </button>
         </div>

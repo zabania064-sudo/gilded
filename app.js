@@ -196,7 +196,7 @@
     tick();
     setInterval(tick, 1000);
 
-    /* ---------- 3D tilt on the focused deck card ---------- */
+    /* ---------- 3D tilt on the focused ring card ---------- */
     const fine = window.matchMedia('(hover: hover) and (pointer: fine)').matches;
     if (fine && !reduceMotion) {
       $$('.lot').forEach((card) => {
@@ -254,38 +254,43 @@
           lot.card.classList.toggle('is-hidden', !show);
           if (show) visible++;
         });
-        refreshDeck();
+        refreshRing();
       });
     });
 
-    /* ---------- Card deck: shuffle-through experience ----------
-       One focused card front and center; the rest fan behind it like a
-       held deck of cards. Advancing flicks the top card off (deal-out)
-       while the next springs forward. Swipe/drag with flick velocity,
-       arrows, dots, counter, keyboard. Only the focused card is
-       interactive. Wrap-around: the deck cycles endlessly.            */
-    const deckStage = $('#deckStage'), deckStack = $('#lotGrid'),
-          deckPrev = $('#deckPrev'), deckNext = $('#deckNext'),
-          deckDots = $('#deckDots'), deckCount = $('#deckCount');
-    let deckCards = [];
-    let deckIndex = 0;
-    let deckAnimating = false;
-    let deckTimeout = 0;
+    /* ---------- Lot ring: circular carousel ----------
+       Cards sit on a horizontal ellipse in 3D. Dragging, arrows, dots
+       and keyboard rotate the ring with momentum + snap — infinite wrap,
+       like spinning a carousel. Only the focused card is interactive. */
+    const ringStage = $('#ringStage'), ringStack = $('#lotGrid'),
+          ringPrev = $('#ringPrev'), ringNext = $('#ringNext'),
+          ringDots = $('#ringDots'), ringCount = $('#ringCount');
+    let ringCards = [];
+    let ringIndex = 0;
+    let ringOffset = 0;          // fractional offset in card units (animated live)
+    let ringAnim = 0;            // rAF id for snap tweens
+    let ringTweening = false;
+    const TAU = Math.PI * 2;
 
-    // fan positions for cards behind the focus (rel = 1..5)
-    const BEHIND_SPOTS = [
-      { x: 16,  y: 12, rot: 3.5,  scale: 0.965, dim: 0.10, op: 1 },
-      { x: -14, y: 24, rot: -4.5, scale: 0.93,  dim: 0.20, op: 1 },
-      { x: 22,  y: 36, rot: 6,    scale: 0.895, dim: 0.30, op: 1 },
-      { x: -20, y: 48, rot: -7,   scale: 0.86,  dim: 0.38, op: 0.9 },
-      { x: 10,  y: 60, rot: 2.5,  scale: 0.83,  dim: 0.45, op: 0 },
-    ];
-    const deckSpread = () => (window.innerWidth < 720 ? 0.55 : 1);
+    const wrapRel = (rel, n) => {
+      let r = rel % n;
+      if (r > n / 2) r -= n;
+      if (r < -n / 2) r += n;
+      return r;
+    };
+    // ring geometry follows the card width so side cards peek symmetrically
+    const ringGeom = () => {
+      const w = window.innerWidth;
+      const cardW = w < 1100 ? Math.min(w * 0.86, 460) : Math.min(560, w * 0.58);
+      return { A: cardW * 0.58, B: cardW * 0.52, cardW };
+    };
 
-    function setDeckProps(card, s) {
+    function setRingProps(card, s) {
       card.style.setProperty('--dx', s.x + 'px');
       card.style.setProperty('--dy', s.y + 'px');
-      card.style.setProperty('--drot', s.rot + 'deg');
+      card.style.setProperty('--dz', s.z + 'px');
+      card.style.setProperty('--rry', s.ry + 'deg');
+      card.style.setProperty('--drot', '0deg');
       card.style.setProperty('--dscale', s.scale);
       card.style.setProperty('--ddim', s.dim);
       card.style.setProperty('--dop', s.op);
@@ -295,177 +300,179 @@
         .filter((l) => !l.card.classList.contains('is-hidden'))
         .map((l) => l.card);
     }
-    function layoutDeck() {
-      const n = deckCards.length;
-      const spread = deckSpread();
-      deckCards.forEach((card, i) => {
-        const rel = (i - deckIndex + n) % n;
-        const focus = rel === 0;
+    function renderRing(syncChrome) {
+      const n = ringCards.length;
+      if (!n) return;
+      const g = ringGeom();
+      ringCards.forEach((card, i) => {
+        const rel = wrapRel(i - ringIndex - ringOffset, n);
+        const focus = Math.abs(rel) < 0.5;
+        const ang = (rel / n) * TAU;
+        const x = g.A * Math.sin(ang);
+        const z = -g.B * (1 - Math.cos(ang));
+        const y = 24 * (1 - Math.cos(ang));          // gentle arc dip as cards recede
+        const ry = (rel / n) * 360 * 0.85;           // face outward along the ring
+        const depth = Math.min(1, Math.abs(rel) / (n / 2));
+        const scale = 1 - 0.30 * depth;
+        const dim = 0.55 * depth;
+        const backHidden = Math.abs(rel) > n / 2 - 0.55;
+        const op = reduceMotion ? (focus ? 1 : 0) : (backHidden ? 0 : 1);
         card.classList.toggle('is-focus', focus);
-        card.classList.toggle('is-behind', !focus);
         try { card.inert = !focus; } catch (err) { /* older browsers */ }
         card.setAttribute('aria-hidden', focus ? 'false' : 'true');
-        card.style.zIndex = focus ? 50 : 50 - rel;
-        if (focus) {
-          setDeckProps(card, { x: 0, y: 0, rot: 0, scale: 1, dim: 0, op: 1 });
-        } else {
-          const spot = BEHIND_SPOTS[Math.min(rel - 1, BEHIND_SPOTS.length - 1)];
-          const hide = rel > BEHIND_SPOTS.length;
-          setDeckProps(card, {
-            x: +(spot.x * spread).toFixed(1),
-            y: +(spot.y * spread).toFixed(1),
-            rot: +(spot.rot * (spread < 1 ? 0.7 : 1)).toFixed(2),
-            scale: spot.scale,
-            dim: spot.dim,
-            op: (reduceMotion || hide) ? 0 : spot.op,
-          });
-        }
+        card.style.zIndex = 50 - Math.round(Math.abs(rel) * 4);
+        setRingProps(card, {
+          x: +x.toFixed(1), y: +y.toFixed(1), z: +z.toFixed(1),
+          ry: +ry.toFixed(2), scale: +scale.toFixed(3),
+          dim: +dim.toFixed(2), op
+        });
       });
-      buildDeckDots();
-      updateDeckChrome();
+      if (syncChrome !== false) {
+        buildRingDots();
+        updateRingChrome();
+      }
     }
-    function buildDeckDots() {
-      if (!deckDots) return;
-      deckDots.innerHTML = '';
-      deckCards.forEach((card, i) => {
+    // per-frame positioning during drag/tween (skips DOM chrome rebuilds)
+    function positionRing() { renderRing(false); }
+    function syncRing() { renderRing(true); }
+    function buildRingDots() {
+      if (!ringDots) return;
+      ringDots.innerHTML = '';
+      ringCards.forEach((card, i) => {
         const lot = lots[card.dataset.lot];
         const b = document.createElement('button');
         b.type = 'button';
-        b.className = 'deck-dot';
+        b.className = 'ring-dot';
         b.setAttribute('aria-label', 'Go to Lot ' + card.dataset.lot + ': ' + (lot ? lot.title : ''));
         b.innerHTML = '<i aria-hidden="true"></i>';
-        b.addEventListener('click', () => goToDeck(i));
-        deckDots.appendChild(b);
+        b.addEventListener('click', () => goToRing(i));
+        ringDots.appendChild(b);
       });
     }
-    function updateDeckChrome() {
-      const n = deckCards.length;
-      if (deckCount) deckCount.innerHTML = n ? '<strong>' + (deckIndex + 1) + '</strong> / ' + n : '';
-      if (deckDots) Array.from(deckDots.children).forEach((d, i) => {
-        d.classList.toggle('is-active', i === deckIndex);
-        if (i === deckIndex) d.setAttribute('aria-current', 'true');
+    function updateRingChrome() {
+      const n = ringCards.length;
+      if (ringCount) ringCount.innerHTML = n ? '<strong>' + (ringIndex + 1) + '</strong> / ' + n : '';
+      if (ringDots) Array.from(ringDots.children).forEach((d, i) => {
+        d.classList.toggle('is-active', i === ringIndex);
+        if (i === ringIndex) d.setAttribute('aria-current', 'true');
         else d.removeAttribute('aria-current');
       });
       const few = n < 2;
-      if (deckPrev) deckPrev.disabled = few;
-      if (deckNext) deckNext.disabled = few;
+      if (ringPrev) ringPrev.disabled = few;
+      if (ringNext) ringNext.disabled = few;
     }
-    function goToDeck(i, dir) {
-      const n = deckCards.length;
-      if (!n || deckAnimating) return;
-      const next = ((i % n) + n) % n;
-      if (next === deckIndex) return;
-      if (typeof dir === 'undefined') dir = next > deckIndex ? 1 : -1;
-
-      if (reduceMotion) { deckIndex = next; layoutDeck(); return; }
-
-      deckAnimating = true;
-      const oldCard = deckCards[deckIndex];
-      deckIndex = next;
-      // flick the old top card off in the direction of travel…
-      oldCard.classList.add(dir > 0 ? 'deal-out-next' : 'deal-out-prev');
-      layoutDeck(); // …while the next card springs forward and the rest settle
-      oldCard.style.zIndex = 60; // stay above while exiting
-
-      clearTimeout(deckTimeout);
-      deckTimeout = setTimeout(() => {
-        // snap the exited card to its new back-of-deck spot while invisible
-        const rel = (deckCards.indexOf(oldCard) - deckIndex + n) % n;
-        oldCard.classList.add('no-trans');
-        oldCard.classList.remove('deal-out-next', 'deal-out-prev');
-        oldCard.style.zIndex = 50 - rel;
-        void oldCard.offsetWidth;
-        oldCard.classList.remove('no-trans');
-        deckAnimating = false;
-      }, 400);
+    // tween ringOffset -> target (in card units), then commit
+    function animateOffset(target, dur, done) {
+      cancelAnimationFrame(ringAnim);
+      const from = ringOffset;
+      const t0 = performance.now();
+      ringStack.classList.add('no-trans');
+      ringTweening = true;
+      const easeOS = (t) => { const c = 1.5; return 1 + (c + 1) * Math.pow(t - 1, 3) + c * Math.pow(t - 1, 2); };
+      const step = (now) => {
+        const t = Math.min(1, (now - t0) / dur);
+        ringOffset = from + (target - from) * easeOS(t);
+        positionRing();
+        if (t < 1) { ringAnim = requestAnimationFrame(step); }
+        else {
+          ringOffset = target;
+          ringStack.classList.remove('no-trans');
+          ringTweening = false;
+          syncRing();
+          if (done) done();
+        }
+      };
+      ringAnim = requestAnimationFrame(step);
     }
-    function refreshDeck() {
-      clearTimeout(deckTimeout);
-      deckAnimating = false;
-      deckCards = visibleLotCards();
-      deckIndex = 0;
-      deckStack.classList.add('no-trans');
-      deckCards.forEach((c) => c.classList.remove('deal-out-next', 'deal-out-prev', 'is-dragging', 'no-trans'));
-      layoutDeck();
-      void deckStack.offsetWidth;
-      deckStack.classList.remove('no-trans');
-      if (gridEmpty) gridEmpty.hidden = deckCards.length !== 0;
+    function commitIndex(delta) {
+      const n = ringCards.length;
+      if (!n) return;
+      ringIndex = (((ringIndex + delta) % n) + n) % n;
+      ringOffset = 0;
+      syncRing();
+    }
+    function goToRing(i) {
+      const n = ringCards.length;
+      if (!n || ringTweening) return;
+      const next = (((i % n) + n) % n);
+      if (next === ringIndex && ringOffset === 0) return;
+      let delta = next - ringIndex;               // shortest path around the ring
+      if (delta > n / 2) delta -= n;
+      if (delta < -n / 2) delta += n;
+      if (reduceMotion || n < 2) { commitIndex(delta); return; }
+      animateOffset(delta, 520, () => commitIndex(delta));
+    }
+    function refreshRing() {
+      cancelAnimationFrame(ringAnim);
+      ringTweening = false;
+      ringCards = visibleLotCards();
+      ringIndex = 0;
+      ringOffset = 0;
+      ringStack.classList.add('no-trans');
+      syncRing();
+      void ringStack.offsetWidth;
+      ringStack.classList.remove('no-trans');
+      if (gridEmpty) gridEmpty.hidden = ringCards.length !== 0;
     }
 
-    if (deckStage) {
-      /* swipe / drag with flick velocity (touch + mouse) */
-      let dgX = null, dgY = null, dgMoved = false, lastX = 0, lastT = 0, vel = 0;
+    if (ringStage) {
+      /* drag / swipe with flick velocity (touch + mouse) */
+      let px0 = null, py0 = null, moved = false, lastX = 0, lastT = 0, vel = 0;
       let suppressClick = false;
-      const focusCard = () => deckCards[deckIndex];
-      deckStage.addEventListener('pointerdown', (e) => {
-        if (deckAnimating || (e.pointerType === 'mouse' && e.button !== 0)) return;
-        const card = focusCard();
-        if (!card) return;
-        dgX = e.clientX; dgY = e.clientY; lastX = e.clientX;
-        lastT = performance.now(); dgMoved = false; vel = 0;
-        try { deckStage.setPointerCapture(e.pointerId); } catch (err) { /* noop */ }
+      const pxPerCard = () => ringGeom().cardW * 0.85;
+      ringStage.addEventListener('pointerdown', (e) => {
+        if (ringTweening || (e.pointerType === 'mouse' && e.button !== 0)) return;
+        if (ringCards.length < 2) return;
+        cancelAnimationFrame(ringAnim);
+        ringTweening = false;
+        ringStack.classList.add('no-trans');
+        px0 = e.clientX; py0 = e.clientY; lastX = e.clientX;
+        lastT = performance.now(); moved = false; vel = 0;
+        try { ringStage.setPointerCapture(e.pointerId); } catch (err) { /* noop */ }
       });
-      deckStage.addEventListener('pointermove', (e) => {
-        if (dgX === null) return;
-        const dx = e.clientX - dgX, dy = e.clientY - dgY;
+      ringStage.addEventListener('pointermove', (e) => {
+        if (px0 === null) return;
+        const dx = e.clientX - px0, dy = e.clientY - py0;
         const now = performance.now();
         vel = (e.clientX - lastX) / Math.max(1, now - lastT);
         lastX = e.clientX; lastT = now;
-        if (!dgMoved && Math.abs(dx) > 12 && Math.abs(dx) > Math.abs(dy) * 1.2) {
-          dgMoved = true;
-          const card = focusCard();
-          if (card) card.classList.add('is-dragging');
-        }
-        if (dgMoved) {
-          const card = focusCard();
-          if (card) {
-            card.style.setProperty('--dx', dx.toFixed(1) + 'px');
-            card.style.setProperty('--drot', (dx * 0.045).toFixed(2) + 'deg');
-          }
-        }
+        if (!moved && Math.abs(dx) > 12 && Math.abs(dx) > Math.abs(dy) * 1.2) moved = true;
+        if (moved) { ringOffset = -(dx / pxPerCard()); positionRing(); }
       });
-      const endDeckDrag = (e) => {
-        if (dgX === null) return;
-        const dx = e.clientX - dgX;
-        const wasMoved = dgMoved;
+      const endRingDrag = (e) => {
+        if (px0 === null) return;
+        const wasMoved = moved;
         if (performance.now() - lastT > 120) vel = 0; // stale flick
-        const card = focusCard();
-        if (card) card.classList.remove('is-dragging');
-        dgX = null; dgMoved = false;
-        if (wasMoved) {
-          suppressClick = true;
-          setTimeout(() => { suppressClick = false; }, 80);
-          if (card) {
-            if (Math.abs(dx) > 90 || Math.abs(vel) > 0.45) {
-              goToDeck(deckIndex + (dx < 0 ? 1 : -1), dx < 0 ? 1 : -1);
-            } else {
-              // snap back into the deck
-              card.style.setProperty('--dx', '0px');
-              card.style.setProperty('--drot', '0deg');
-            }
-          }
-        }
+        px0 = null; moved = false;
+        ringStack.classList.remove('no-trans');
+        if (!wasMoved) { syncRing(); return; }
+        suppressClick = true;
+        setTimeout(() => { suppressClick = false; }, 80);
+        const ppc = pxPerCard();
+        let target = Math.round(ringOffset + (vel * 170) / ppc);
+        if (reduceMotion) { commitIndex(target); return; }
+        animateOffset(target, 480, () => commitIndex(target));
       };
-      deckStage.addEventListener('pointerup', endDeckDrag);
-      deckStage.addEventListener('pointercancel', endDeckDrag);
-      // swallow the click that follows a drag so cards/buttons don't misfire
-      deckStage.addEventListener('click', (e) => {
+      ringStage.addEventListener('pointerup', endRingDrag);
+      ringStage.addEventListener('pointercancel', endRingDrag);
+      // swallow the click that follows a drag so buttons don't misfire
+      ringStage.addEventListener('click', (e) => {
         if (suppressClick) { e.preventDefault(); e.stopPropagation(); }
       }, true);
 
-      /* keyboard shuffle */
-      deckStage.addEventListener('keydown', (e) => {
-        if (e.key === 'ArrowRight') { e.preventDefault(); goToDeck(deckIndex + 1, 1); }
-        else if (e.key === 'ArrowLeft') { e.preventDefault(); goToDeck(deckIndex - 1, -1); }
-        else if (e.key === 'Home') { e.preventDefault(); goToDeck(0, -1); }
-        else if (e.key === 'End') { e.preventDefault(); goToDeck(deckCards.length - 1, 1); }
+      /* keyboard spin */
+      ringStage.addEventListener('keydown', (e) => {
+        if (e.key === 'ArrowRight') { e.preventDefault(); goToRing(ringIndex + 1); }
+        else if (e.key === 'ArrowLeft') { e.preventDefault(); goToRing(ringIndex - 1); }
+        else if (e.key === 'Home') { e.preventDefault(); goToRing(0); }
+        else if (e.key === 'End') { e.preventDefault(); goToRing(ringCards.length - 1); }
       });
 
-      window.addEventListener('resize', () => layoutDeck());
+      window.addEventListener('resize', () => syncRing());
     }
-    if (deckPrev) deckPrev.addEventListener('click', () => goToDeck(deckIndex - 1, -1));
-    if (deckNext) deckNext.addEventListener('click', () => goToDeck(deckIndex + 1, 1));
-    refreshDeck();
+    if (ringPrev) ringPrev.addEventListener('click', () => goToRing(ringIndex - 1));
+    if (ringNext) ringNext.addEventListener('click', () => goToRing(ringIndex + 1));
+    refreshRing();
 
 
     /* ---------- Scroll entrance ---------- */
