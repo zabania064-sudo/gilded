@@ -279,10 +279,11 @@
       return r;
     };
     // ring geometry follows the card width so side cards peek symmetrically
+    // (wide ellipse: generous spacing, depth read via blur/dim/rotation)
     const ringGeom = () => {
       const w = window.innerWidth;
       const cardW = w < 1100 ? Math.min(w * 0.86, 460) : Math.min(560, w * 0.58);
-      return { A: cardW * 0.58, B: cardW * 0.52, cardW };
+      return { A: cardW * 1.02, B: cardW * 0.78, cardW };
     };
 
     function setRingProps(card, s) {
@@ -294,6 +295,7 @@
       card.style.setProperty('--dscale', s.scale);
       card.style.setProperty('--ddim', s.dim);
       card.style.setProperty('--dop', s.op);
+      card.style.setProperty('--dblur', s.blur + 'px');
     }
     function visibleLotCards() {
       return Object.values(lots)
@@ -310,11 +312,12 @@
         const ang = (rel / n) * TAU;
         const x = g.A * Math.sin(ang);
         const z = -g.B * (1 - Math.cos(ang));
-        const y = 24 * (1 - Math.cos(ang));          // gentle arc dip as cards recede
+        const y = 30 * (1 - Math.cos(ang));          // gentle arc dip as cards recede
         const ry = (rel / n) * 360 * 0.85;           // face outward along the ring
         const depth = Math.min(1, Math.abs(rel) / (n / 2));
-        const scale = 1 - 0.30 * depth;
-        const dim = 0.55 * depth;
+        const scale = 1 - 0.21 * depth;              // shallow falloff: side cards stay large
+        const dim = 0.62 * depth;                    // depth read via veil…
+        const blur = Math.min(6, 1.8 * Math.abs(rel)); // …and depth-of-field blur (cap 6px)
         const backHidden = Math.abs(rel) > n / 2 - 0.55;
         const op = reduceMotion ? (focus ? 1 : 0) : (backHidden ? 0 : 1);
         card.classList.toggle('is-focus', focus);
@@ -324,7 +327,7 @@
         setRingProps(card, {
           x: +x.toFixed(1), y: +y.toFixed(1), z: +z.toFixed(1),
           ry: +ry.toFixed(2), scale: +scale.toFixed(3),
-          dim: +dim.toFixed(2), op
+          dim: +dim.toFixed(2), op, blur: +blur.toFixed(1)
         });
       });
       if (syncChrome !== false) {
