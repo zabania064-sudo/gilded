@@ -424,8 +424,9 @@
       let suppressClick = false;
       const pxPerCard = () => ringGeom().cardW * 0.85;
       ringStage.addEventListener('pointerdown', (e) => {
-        if (ringTweening || (e.pointerType === 'mouse' && e.button !== 0)) return;
+        if (e.pointerType === 'mouse' && e.button !== 0) return;
         if (ringCards.length < 2) return;
+        // allow interrupting a running tween: a new swipe always wins
         cancelAnimationFrame(ringAnim);
         ringTweening = false;
         ringStack.classList.add('no-trans');
@@ -439,7 +440,7 @@
         const now = performance.now();
         vel = (e.clientX - lastX) / Math.max(1, now - lastT);
         lastX = e.clientX; lastT = now;
-        if (!moved && Math.abs(dx) > 12 && Math.abs(dx) > Math.abs(dy) * 1.2) moved = true;
+        if (!moved && Math.abs(dx) > 8 && Math.abs(dx) > Math.abs(dy) * 1.15) moved = true;
         if (moved) { ringOffset = -(dx / pxPerCard()); positionRing(); }
       });
       const endRingDrag = (e) => {
@@ -452,7 +453,11 @@
         suppressClick = true;
         setTimeout(() => { suppressClick = false; }, 80);
         const ppc = pxPerCard();
-        let target = Math.round(ringOffset + (vel * 170) / ppc);
+        // Commit threshold 0.35 slots (was effectively 0.5): small deliberate
+        // swipes advance the ring. Stronger flick projection (260, was 170) so
+        // short quick flicks carry too. Symmetric for both directions.
+        const raw = ringOffset + (vel * 260) / ppc;
+        const target = raw >= 0 ? Math.floor(raw + 0.65) : -Math.floor(-raw + 0.65);
         if (reduceMotion) { commitIndex(target); return; }
         animateOffset(target, 480, () => commitIndex(target));
       };
