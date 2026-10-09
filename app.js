@@ -201,7 +201,6 @@
     if (fine && !reduceMotion) {
       $$('.lot').forEach((card) => {
         card.addEventListener('pointermove', (e) => {
-          if (!card.classList.contains('is-focus')) return;
           const r = card.getBoundingClientRect();
           const px = (e.clientX - r.left) / r.width - 0.5;
           const py = (e.clientY - r.top) / r.height - 0.5;
@@ -254,248 +253,165 @@
           lot.card.classList.toggle('is-hidden', !show);
           if (show) visible++;
         });
-        refreshRing();
+        refreshSlider();
       });
     });
 
-    /* ---------- Lot ring: circular carousel ----------
-       Cards sit on a horizontal ellipse in 3D. Dragging, arrows, dots
-       and keyboard rotate the ring with momentum + snap — infinite wrap,
-       like spinning a carousel. Only the focused card is interactive. */
-    const ringStage = $('#ringStage'), ringStack = $('#lotGrid'),
-          ringPrev = $('#ringPrev'), ringNext = $('#ringNext'),
-          ringDots = $('#ringDots'), ringCount = $('#ringCount');
-    let ringCards = [];
-    let ringIndex = 0;
-    let ringOffset = 0;          // fractional offset in card units (animated live)
-    let ringAnim = 0;            // rAF id for snap tweens
-    let ringTweening = false;
-    const TAU = Math.PI * 2;
+    /* ---------- Lot slider: horizontal track ----------
+       Compact cards slide on a flex track — 1/2/3 visible by breakpoint.
+       Drag, arrows, dots and keyboard move between positions with snap.
+       Ends clamp (arrows disable); filters rebuild the visible set. */
+    const sliderStage = $('#ringStage'), sliderTrack = $('#lotGrid'),
+          sliderPrev = $('#ringPrev'), sliderNext = $('#ringNext'),
+          sliderDots = $('#ringDots'), sliderCount = $('#ringCount');
+    let sliderCards = [];
+    let sliderIndex = 0;
+    let sliderAnimating = false;
 
-    const wrapRel = (rel, n) => {
-      let r = rel % n;
-      if (r > n / 2) r -= n;
-      if (r < -n / 2) r += n;
-      return r;
-    };
-    // ring geometry follows the card width so side cards peek symmetrically
-    // (wide ellipse: generous spacing, depth read via blur/dim/rotation).
-    // Large screens: card caps at 600px and the stage caps at 1400px so the
-    // ring stays composed on a big monitor instead of stretching wide.
-    const ringGeom = () => {
+    const perView = () => {
       const w = window.innerWidth;
-      const cardW = w < 1100 ? Math.min(w * 0.86, 460)
-                  : w < 1600 ? Math.min(560, w * 0.58) : 600;
-      return { A: cardW * 1.02, B: cardW * 0.78, cardW };
+      return w < 768 ? 1 : w < 1100 ? 2 : 3;
     };
-
-    function setRingProps(card, s) {
-      card.style.setProperty('--dx', s.x + 'px');
-      card.style.setProperty('--dy', s.y + 'px');
-      card.style.setProperty('--dz', s.z + 'px');
-      card.style.setProperty('--rry', s.ry + 'deg');
-      card.style.setProperty('--drot', '0deg');
-      card.style.setProperty('--dscale', s.scale);
-      card.style.setProperty('--ddim', s.dim);
-      card.style.setProperty('--dop', s.op);
-      card.style.setProperty('--dblur', s.blur + 'px');
-    }
-    function visibleLotCards() {
+    const maxSliderIndex = () => Math.max(0, sliderCards.length - perView());
+    const sliderStep = () => {
+      const card = sliderCards[0];
+      return card ? card.offsetWidth + 20 : 320; // card width + flex gap
+    };
+    function visibleSliderCards() {
       return Object.values(lots)
         .filter((l) => !l.card.classList.contains('is-hidden'))
         .map((l) => l.card);
     }
-    function renderRing(syncChrome) {
-      const n = ringCards.length;
+    function renderSlider(animate) {
+      const n = sliderCards.length;
       if (!n) return;
-      const g = ringGeom();
-      ringCards.forEach((card, i) => {
-        const rel = wrapRel(i - ringIndex - ringOffset, n);
-        const focus = Math.abs(rel) < 0.5;
-        const ang = (rel / n) * TAU;
-        const x = g.A * Math.sin(ang);
-        const z = -g.B * (1 - Math.cos(ang));
-        const y = 30 * (1 - Math.cos(ang));          // gentle arc dip as cards recede
-        const ry = (rel / n) * 360 * 0.85;           // face outward along the ring
-        const depth = Math.min(1, Math.abs(rel) / (n / 2));
-        const scale = 1 - 0.21 * depth;              // shallow falloff: side cards stay large
-        const dim = 0.62 * depth;                    // depth read via veil…
-        const blur = Math.min(6, 1.8 * Math.abs(rel)); // …and depth-of-field blur (cap 6px)
-        const backHidden = Math.abs(rel) > n / 2 - 0.55;
-        const op = reduceMotion ? (focus ? 1 : 0) : (backHidden ? 0 : 1);
-        card.classList.toggle('is-focus', focus);
-        try { card.inert = !focus; } catch (err) { /* older browsers */ }
-        card.setAttribute('aria-hidden', focus ? 'false' : 'true');
-        card.style.zIndex = 50 - Math.round(Math.abs(rel) * 4);
-        setRingProps(card, {
-          x: +x.toFixed(1), y: +y.toFixed(1), z: +z.toFixed(1),
-          ry: +ry.toFixed(2), scale: +scale.toFixed(3),
-          dim: +dim.toFixed(2), op, blur: +blur.toFixed(1)
-        });
-      });
-      if (syncChrome !== false) {
-        buildRingDots();
-        updateRingChrome();
+      const maxI = maxSliderIndex();
+      sliderIndex = Math.min(Math.max(0, sliderIndex), maxI);
+      if (!animate || reduceMotion) sliderTrack.classList.add('no-trans');
+      sliderTrack.style.transform = 'translateX(' + (-(sliderIndex * sliderStep())) + 'px)';
+      if (!animate || reduceMotion) {
+        void sliderTrack.offsetWidth;
+        sliderTrack.classList.remove('no-trans');
       }
+      syncSliderChrome();
     }
-    // per-frame positioning during drag/tween (skips DOM chrome rebuilds)
-    function positionRing() { renderRing(false); }
-    function syncRing() { renderRing(true); }
-    function buildRingDots() {
-      if (!ringDots) return;
-      ringDots.innerHTML = '';
-      ringCards.forEach((card, i) => {
-        const lot = lots[card.dataset.lot];
+    function syncSliderChrome() {
+      const n = sliderCards.length;
+      const maxI = maxSliderIndex();
+      const pages = maxI + 1;
+      if (sliderCount) sliderCount.innerHTML = n
+        ? '<strong>' + (sliderIndex + 1) + '</strong> / ' + pages : '';
+      if (sliderDots) {
+        const dots = sliderDots.children;
+        for (let d = 0; d < dots.length; d++) {
+          const active = d === sliderIndex;
+          dots[d].classList.toggle('is-active', active);
+          if (active) dots[d].setAttribute('aria-current', 'true');
+          else dots[d].removeAttribute('aria-current');
+        }
+      }
+      if (sliderPrev) sliderPrev.disabled = sliderIndex <= 0;
+      if (sliderNext) sliderNext.disabled = sliderIndex >= maxI;
+      // cards outside the window are hidden from assistive tech
+      sliderCards.forEach((card, i) => {
+        const inWindow = i >= sliderIndex && i < sliderIndex + perView();
+        card.setAttribute('aria-hidden', inWindow ? 'false' : 'true');
+        try { card.inert = !inWindow; } catch (err) { /* older browsers */ }
+      });
+    }
+    function buildSliderDots() {
+      if (!sliderDots) return;
+      sliderDots.innerHTML = '';
+      const pages = maxSliderIndex() + 1;
+      for (let i = 0; i < pages; i++) {
         const b = document.createElement('button');
         b.type = 'button';
         b.className = 'ring-dot';
-        b.setAttribute('aria-label', 'Go to Lot ' + card.dataset.lot + ': ' + (lot ? lot.title : ''));
+        b.setAttribute('aria-label', 'Go to position ' + (i + 1) + ' of ' + pages);
         b.innerHTML = '<i aria-hidden="true"></i>';
-        b.addEventListener('click', () => goToRing(i));
-        ringDots.appendChild(b);
-      });
-    }
-    function updateRingChrome() {
-      const n = ringCards.length;
-      if (ringCount) ringCount.innerHTML = n ? '<strong>' + (ringIndex + 1) + '</strong> / ' + n : '';
-      if (ringDots) Array.from(ringDots.children).forEach((d, i) => {
-        d.classList.toggle('is-active', i === ringIndex);
-        if (i === ringIndex) d.setAttribute('aria-current', 'true');
-        else d.removeAttribute('aria-current');
-      });
-      const few = n < 2;
-      if (ringPrev) ringPrev.disabled = few;
-      if (ringNext) ringNext.disabled = few;
-    }
-    // tween ringOffset -> target (in card units), then commit.
-    // Smooth premium glide: easeOutQuint — fast start, gentle settle,
-    // zero oscillation (the old easeOutBack overshoot read as wobble).
-    function animateOffset(target, dur, done) {
-      cancelAnimationFrame(ringAnim);
-      const from = ringOffset;
-      const t0 = performance.now();
-      ringStack.classList.add('no-trans');
-      ringTweening = true;
-      const easeGlide = (t) => 1 - Math.pow(1 - t, 5);
-      const step = (now) => {
-        const t = Math.min(1, (now - t0) / dur);
-        ringOffset = from + (target - from) * easeGlide(t);
-        positionRing();
-        if (t < 1) { ringAnim = requestAnimationFrame(step); }
-        else {
-          ringOffset = target;
-          ringStack.classList.remove('no-trans');
-          ringTweening = false;
-          syncRing();
-          if (done) done();
-        }
-      };
-      ringAnim = requestAnimationFrame(step);
-    }
-    function commitIndex(delta) {
-      const n = ringCards.length;
-      if (!n) return;
-      ringIndex = (((ringIndex + delta) % n) + n) % n;
-      ringOffset = 0;
-      syncRing();
-    }
-    function goToRing(i) {
-      const n = ringCards.length;
-      if (!n) return;
-      if (ringTweening) {
-        // A tap during a tween must never be dropped (felt "broken" on
-        // Android): settle the in-flight animation instantly, then navigate.
-        cancelAnimationFrame(ringAnim);
-        ringTweening = false;
-        ringStack.classList.remove('no-trans');
-        commitIndex(Math.round(ringOffset));
+        b.addEventListener('click', () => goToSlide(i));
+        sliderDots.appendChild(b);
       }
-      const next = (((i % n) + n) % n);
-      if (next === ringIndex && ringOffset === 0) return;
-      let delta = next - ringIndex;               // shortest path around the ring
-      if (delta > n / 2) delta -= n;
-      if (delta < -n / 2) delta += n;
-      if (reduceMotion || n < 2) { commitIndex(delta); return; }
-      animateOffset(delta, 460, () => commitIndex(delta));
     }
-    function refreshRing() {
-      cancelAnimationFrame(ringAnim);
-      ringTweening = false;
-      ringCards = visibleLotCards();
-      ringIndex = 0;
-      ringOffset = 0;
-      ringStack.classList.add('no-trans');
-      syncRing();
-      void ringStack.offsetWidth;
-      ringStack.classList.remove('no-trans');
-      if (gridEmpty) gridEmpty.hidden = ringCards.length !== 0;
+    function goToSlide(i) {
+      const maxI = maxSliderIndex();
+      if (!sliderCards.length) return;
+      const next = Math.min(Math.max(0, i), maxI);
+      if (next === sliderIndex) return;
+      sliderIndex = next;
+      renderSlider(true);
+    }
+    function refreshSlider() {
+      sliderCards = visibleSliderCards();
+      sliderIndex = 0;
+      sliderTrack.classList.add('no-trans');
+      sliderTrack.style.transform = 'translateX(0px)';
+      buildSliderDots();
+      renderSlider(false);
+      void sliderTrack.offsetWidth;
+      sliderTrack.classList.remove('no-trans');
+      if (gridEmpty) gridEmpty.hidden = sliderCards.length !== 0;
     }
 
-    if (ringStage) {
-      /* drag / swipe with flick velocity (touch + mouse) */
-      let px0 = null, py0 = null, moved = false, lastX = 0, lastT = 0, vel = 0;
-      let suppressClick = false;
-      const pxPerCard = () => ringGeom().cardW * 0.75;
-      ringStage.addEventListener('pointerdown', (e) => {
+    if (sliderStage) {
+      /* drag / swipe with snap (touch + mouse) */
+      let px0 = null, moved = false, suppressClick = false;
+      let dragX = 0;
+      sliderStage.addEventListener('pointerdown', (e) => {
         if (e.pointerType === 'mouse' && e.button !== 0) return;
-        if (ringCards.length < 2) return;
-        // allow interrupting a running tween: a new swipe always wins
-        cancelAnimationFrame(ringAnim);
-        ringTweening = false;
-        ringStack.classList.add('no-trans');
-        px0 = e.clientX; py0 = e.clientY; lastX = e.clientX;
-        lastT = performance.now(); moved = false; vel = 0;
-        try { ringStage.setPointerCapture(e.pointerId); } catch (err) { /* noop */ }
+        if (sliderCards.length < 2) return;
+        px0 = e.clientX; moved = false;
+        dragX = -(sliderIndex * sliderStep());
+        sliderTrack.classList.add('no-trans');
+        try { sliderStage.setPointerCapture(e.pointerId); } catch (err) { /* noop */ }
       });
-      ringStage.addEventListener('pointermove', (e) => {
+      sliderStage.addEventListener('pointermove', (e) => {
         if (px0 === null) return;
-        const dx = e.clientX - px0, dy = e.clientY - py0;
-        const now = performance.now();
-        vel = (e.clientX - lastX) / Math.max(1, now - lastT);
-        lastX = e.clientX; lastT = now;
-        if (!moved && Math.abs(dx) > 6 && Math.abs(dx) > Math.abs(dy) * 1.15) moved = true;
-        if (moved) { ringOffset = -(dx / pxPerCard()); positionRing(); }
+        const dx = e.clientX - px0;
+        if (!moved && Math.abs(dx) > 8) moved = true;
+        if (moved) {
+          sliderTrack.style.transform = 'translateX(' + (dragX + dx) + 'px)';
+        }
       });
-      const endRingDrag = (e) => {
+      const endSliderDrag = (e) => {
         if (px0 === null) return;
+        const dx = e.clientX - px0;
         const wasMoved = moved;
-        if (performance.now() - lastT > 120) vel = 0; // stale flick
         px0 = null; moved = false;
-        ringStack.classList.remove('no-trans');
-        if (!wasMoved) { syncRing(); return; }
+        sliderTrack.classList.remove('no-trans');
+        if (!wasMoved) { renderSlider(true); return; }
         suppressClick = true;
         setTimeout(() => { suppressClick = false; }, 80);
-        const ppc = pxPerCard();
-        // Effortless swipe: commit at 0.25 slots (~60-70px deliberate drag),
-        // strong flick projection (340) so even short quick flicks carry the
-        // ring. Symmetric for both directions; taps still disambiguated.
-        const raw = ringOffset + (vel * 340) / ppc;
-        const target = raw >= 0 ? Math.floor(raw + 0.75) : -Math.floor(-raw + 0.75);
-        if (reduceMotion) { commitIndex(target); return; }
-        animateOffset(target, 420, () => commitIndex(target));
+        const step = sliderStep();
+        let delta = -Math.round(dx / step);
+        // strong flicks always advance at least one
+        if (delta === 0 && Math.abs(dx) > 40) delta = dx < 0 ? 1 : -1;
+        goToSlide(sliderIndex + delta);
       };
-      ringStage.addEventListener('pointerup', endRingDrag);
-      ringStage.addEventListener('pointercancel', endRingDrag);
+      sliderStage.addEventListener('pointerup', endSliderDrag);
+      sliderStage.addEventListener('pointercancel', endSliderDrag);
       // swallow the click that follows a drag so buttons don't misfire
-      ringStage.addEventListener('click', (e) => {
+      sliderStage.addEventListener('click', (e) => {
         if (suppressClick) { e.preventDefault(); e.stopPropagation(); }
       }, true);
 
-      /* keyboard spin */
-      ringStage.addEventListener('keydown', (e) => {
-        if (e.key === 'ArrowRight') { e.preventDefault(); goToRing(ringIndex + 1); }
-        else if (e.key === 'ArrowLeft') { e.preventDefault(); goToRing(ringIndex - 1); }
-        else if (e.key === 'Home') { e.preventDefault(); goToRing(0); }
-        else if (e.key === 'End') { e.preventDefault(); goToRing(ringCards.length - 1); }
+      /* keyboard */
+      sliderStage.addEventListener('keydown', (e) => {
+        if (e.key === 'ArrowRight') { e.preventDefault(); goToSlide(sliderIndex + 1); }
+        else if (e.key === 'ArrowLeft') { e.preventDefault(); goToSlide(sliderIndex - 1); }
+        else if (e.key === 'Home') { e.preventDefault(); goToSlide(0); }
+        else if (e.key === 'End') { e.preventDefault(); goToSlide(maxSliderIndex()); }
       });
 
-      window.addEventListener('resize', () => syncRing());
+      let resizeT = null;
+      window.addEventListener('resize', () => {
+        clearTimeout(resizeT);
+        resizeT = setTimeout(() => { buildSliderDots(); renderSlider(false); }, 150);
+      });
     }
-    if (ringPrev) ringPrev.addEventListener('click', () => goToRing(ringIndex - 1));
-    if (ringNext) ringNext.addEventListener('click', () => goToRing(ringIndex + 1));
-    refreshRing();
-
-
+    if (sliderPrev) sliderPrev.addEventListener('click', () => goToSlide(sliderIndex - 1));
+    if (sliderNext) sliderNext.addEventListener('click', () => goToSlide(sliderIndex + 1));
+    refreshSlider();
     /* ---------- Scroll entrance ---------- */
     const io = new IntersectionObserver((entries) => {
       entries.forEach((e) => {

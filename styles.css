@@ -345,70 +345,103 @@ section { scroll-margin-top: 80px; }
 .chip:active { transform: scale(0.94); box-shadow: var(--shadow-sm); }
 .chip.is-active { background: linear-gradient(135deg, #DDA93E, var(--gold-deep)); border-color: var(--gold-deep); color: #fff; font-weight: 600; box-shadow: 0 8px 22px rgba(201,150,46,0.4); text-shadow: 0 1px 2px rgba(90,60,10,0.3); }
 
-/* ============ LOT RING — circular carousel ============ */
-.ring-shell { position: relative; max-width: 1120px; margin: 0 auto; }
+/* ============ LOT SLIDER — horizontal track slider ============
+   Compact cards (1/2/3 visible by breakpoint) on a flex track.
+   Prev/next arrows flank the viewport; dots + counter sit below. */
+.ring-shell { position: relative; max-width: 1180px; margin: 0 auto; padding: 0 68px; }
 .ring-stage {
-  perspective: 1600px;
-  touch-action: pan-y;
+  overflow: hidden;
   border-radius: var(--radius);
+  touch-action: pan-y;
   cursor: grab;
 }
 .ring-stage:active { cursor: grabbing; }
 .ring-stage:focus-visible { outline: 3px solid var(--gold); outline-offset: 6px; }
 .ring-stack {
-  display: grid;
-  justify-items: center;
-  align-items: start;
-  padding: 40px 12px 56px;
-  transform-style: preserve-3d;
+  display: flex;
+  align-items: stretch;
+  gap: 20px;
+  padding: 16px 4px 36px;
+  will-change: transform;
+  transition: transform 0.55s cubic-bezier(0.22, 1, 0.36, 1);
 }
-.ring-stack.no-trans .lot { transition: none !important; }
+.ring-stack.no-trans { transition: none !important; }
 .lot {
-  grid-area: 1 / 1;
-  width: min(86vw, 460px);
-  --rx: 0deg; --ry: 0deg;
-  --dx: 0px; --dy: 0px; --dz: 0px; --hy: 0px;
-  --drot: 0deg; --rry: 0deg; --dscale: 1; --ddim: 0; --dop: 1; --dblur: 0px;
+  /* compact cards: 1-up mobile / 2-up tablet / 3-up desktop */
+  flex: 0 0 84%;
+  max-width: 340px;
   position: relative;
   background: var(--card); border: 1px solid rgba(201, 150, 46, 0.22); border-radius: var(--radius);
-  overflow: hidden; opacity: 0;
-  transform: translate3d(var(--dx), calc(var(--dy) + var(--hy)), var(--dz)) rotate(var(--drot)) rotateX(var(--rx)) rotateY(calc(var(--rry) + var(--ry))) scale(var(--dscale));
-  filter: blur(var(--dblur));
-  transform-style: preserve-3d;
-  backface-visibility: hidden;
-  -webkit-backface-visibility: hidden;
+  overflow: hidden;
   box-shadow: var(--shadow-sm);
-  pointer-events: none;
-  will-change: transform, filter;
-  transition: transform 0.6s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.45s ease, filter 0.45s ease, border-color 0.4s ease, box-shadow 0.4s ease;
+  transition: transform 0.35s ease, border-color 0.3s ease, box-shadow 0.3s ease;
 }
-@media (min-width: 1100px) { .lot { width: min(560px, 58vw); } }
-@media (min-width: 1600px) { .lot { width: 600px; } }
-/* Large screens: let the ring breathe — wider stage, capped so it stays
-   composed on ultrawide monitors instead of stretching absurdly. */
+@media (min-width: 768px) { .lot { flex-basis: calc((100% - 20px) / 2); } }
+@media (min-width: 1100px) { .lot { flex-basis: calc((100% - 40px) / 3); } }
 @media (min-width: 1400px) {
   .lots { max-width: 1480px; }
   .ring-shell { max-width: 1400px; }
-  .ring-stack { padding: 48px 24px 72px; }
 }
-.lot::before {
-  content: ""; position: absolute; inset: 0; z-index: 1; border-radius: inherit;
-  background: rgba(253, 251, 245, var(--ddim));
-  pointer-events: none;
-}
-.lot.in-view { opacity: var(--dop); }
-.lot.is-focus {
-  pointer-events: auto;
+.lot:hover {
+  transform: translateY(-6px);
   border-color: rgba(201, 150, 46, 0.85);
   box-shadow: 0 0 0 1px rgba(201, 150, 46, 0.4), 0 24px 60px rgba(201, 150, 46, 0.22), var(--shadow-sm);
 }
-.lot.is-focus:hover {
-  --hy: -8px;
-  border-color: rgba(201, 150, 46, 0.95);
-  box-shadow: 0 0 0 1px rgba(201, 150, 46, 0.5), 0 32px 66px rgba(201, 150, 46, 0.3), var(--shadow-sm);
-}
 .lot.is-hidden { display: none; }
-.lot.no-trans { transition: none !important; }
+/* side arrows — cream discs with gold ring, float beside the viewport */
+.ring-arrow {
+  position: absolute;
+  top: 34%;
+  z-index: 10;
+  width: 52px; height: 52px;
+  border-radius: 50%;
+  display: flex; align-items: center; justify-content: center;
+  background: rgba(255, 255, 255, 0.96);
+  border: 1px solid rgba(201, 150, 46, 0.5);
+  color: var(--gold-deep);
+  cursor: pointer;
+  box-shadow: 0 8px 24px rgba(90, 64, 20, 0.16);
+  transition: transform 0.22s cubic-bezier(0.2, 0.7, 0.3, 1.4), background 0.25s ease,
+              color 0.25s ease, border-color 0.25s ease, box-shadow 0.25s ease, opacity 0.25s ease;
+}
+.ring-prev { left: 0; }
+.ring-next { right: 0; }
+.ring-arrow:hover:not(:disabled) {
+  background: linear-gradient(135deg, #DDA93E, var(--gold-deep));
+  border-color: var(--gold-deep);
+  color: #fff;
+  transform: scale(1.1);
+  box-shadow: 0 12px 28px rgba(201, 150, 46, 0.4);
+}
+.ring-arrow:active:not(:disabled) { transform: scale(0.92); }
+.ring-arrow:focus-visible { outline: 3px solid var(--gold); outline-offset: 3px; }
+.ring-arrow:disabled { opacity: 0.35; cursor: default; box-shadow: var(--shadow-sm); }
+@media (max-width: 767px) {
+  .ring-shell { padding: 0 48px; }
+  .ring-arrow { width: 44px; height: 44px; top: 30%; }
+}
+/* chrome row: counter + dots, centered under the viewport */
+.ring-chrome {
+  display: flex; align-items: center; justify-content: center;
+  gap: 18px; margin-top: 4px;
+}
+.ring-count { font-family: var(--sans); font-size: 0.85rem; color: var(--ink-soft); white-space: nowrap; }
+.ring-count strong { color: var(--gold-deep); font-weight: 700; }
+.ring-dots { display: flex; gap: 8px; }
+.ring-dot {
+  width: 34px; height: 34px; border: 0; background: none; cursor: pointer;
+  display: flex; align-items: center; justify-content: center;
+  border-radius: 50%;
+}
+.ring-dot i {
+  width: 8px; height: 8px; border-radius: 50%;
+  background: rgba(201, 150, 46, 0.3);
+  transition: all 0.25s ease;
+  display: block;
+}
+.ring-dot:hover i { background: rgba(201, 150, 46, 0.6); transform: scale(1.25); }
+.ring-dot.is-active i { background: var(--gold-deep); transform: scale(1.4); box-shadow: 0 0 0 4px rgba(201, 150, 46, 0.18); }
+.ring-dot:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
 
 /* ============ LOT CARD — uniform size + interior polish ============
    Every card matches the Elena Vasquez oil (portrait.jpg, 2:3).
@@ -427,7 +460,7 @@ section { scroll-margin-top: 80px; }
   object-fit: cover; object-position: center;
   transition: transform 0.6s ease, filter 0.4s ease;
 }
-.lot.is-focus .lot-media:hover img { transform: scale(1.05); filter: saturate(1.08); }
+.lot .lot-media:hover img { transform: scale(1.05); filter: saturate(1.08); }
 /* overlays pinned to the image — never affect card height */
 .lot .badge {
   position: absolute; top: 12px; left: 12px; z-index: 3;
@@ -469,8 +502,8 @@ section { scroll-margin-top: 80px; }
   opacity: 0; transition: opacity 0.3s ease;
   pointer-events: none;
 }
-.lot.is-focus .lot-media:hover .view-btn,
-.lot.is-focus .lot-media:focus-visible .view-btn { opacity: 1; }
+.lot .lot-media:hover .view-btn,
+.lot .lot-media:focus-visible .view-btn { opacity: 1; }
 @media (hover: none) { .lot .view-btn { opacity: 1; } }
 /* ---- card body ---- */
 .lot-body {
