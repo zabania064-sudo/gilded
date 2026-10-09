@@ -263,7 +263,8 @@
        Ends clamp (arrows disable); filters rebuild the visible set. */
     const sliderStage = $('#ringStage'), sliderTrack = $('#lotGrid'),
           sliderPrev = $('#ringPrev'), sliderNext = $('#ringNext'),
-          sliderDots = $('#ringDots'), sliderCount = $('#ringCount');
+          sliderDots = $('#ringDots'), sliderCount = $('#ringCount'),
+          thumbStrip = $('#thumbStrip');
     let sliderCards = [];
     let sliderIndex = 0;
     let sliderAnimating = false;
@@ -312,6 +313,7 @@
       }
       if (sliderPrev) sliderPrev.disabled = sliderIndex <= 0;
       if (sliderNext) sliderNext.disabled = sliderIndex >= maxI;
+      syncThumbs();
       // cards outside the window are hidden from assistive tech
       sliderCards.forEach((card, i) => {
         const inWindow = i >= sliderIndex && i < sliderIndex + perView();
@@ -333,6 +335,32 @@
         sliderDots.appendChild(b);
       }
     }
+    function buildThumbs() {
+      if (!thumbStrip) return;
+      thumbStrip.innerHTML = '';
+      sliderCards.forEach((card, i) => {
+        const lot = lots[card.dataset.lot];
+        const painting = card.dataset.painting;
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.className = 'thumb';
+        b.setAttribute('aria-label', 'Go to Lot ' + card.dataset.lot + ': ' + (lot ? lot.title : ''));
+        b.innerHTML = '<img src="assets/paintings/' + painting + '.jpg" alt="" loading="lazy">'
+          + '<span class="thumb-num">Lot ' + card.dataset.lot + '</span>';
+        b.addEventListener('click', () => goToSlide(i));
+        thumbStrip.appendChild(b);
+      });
+    }
+    function syncThumbs() {
+      if (!thumbStrip) return;
+      const thumbs = thumbStrip.children;
+      for (let t = 0; t < thumbs.length; t++) {
+        thumbs[t].classList.toggle('is-active', t === sliderIndex);
+      }
+      // keep the active thumb visible in the strip
+      const active = thumbs[sliderIndex];
+      if (active) active.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: 'smooth' });
+    }
     function goToSlide(i) {
       const maxI = maxSliderIndex();
       if (!sliderCards.length) return;
@@ -347,6 +375,7 @@
       sliderTrack.classList.add('no-trans');
       sliderTrack.style.transform = 'translateX(0px)';
       buildSliderDots();
+      buildThumbs();
       renderSlider(false);
       void sliderTrack.offsetWidth;
       sliderTrack.classList.remove('no-trans');
@@ -406,7 +435,7 @@
       let resizeT = null;
       window.addEventListener('resize', () => {
         clearTimeout(resizeT);
-        resizeT = setTimeout(() => { buildSliderDots(); renderSlider(false); }, 150);
+        resizeT = setTimeout(() => { buildSliderDots(); buildThumbs(); renderSlider(false); }, 150);
       });
     }
     if (sliderPrev) sliderPrev.addEventListener('click', () => goToSlide(sliderIndex - 1));
